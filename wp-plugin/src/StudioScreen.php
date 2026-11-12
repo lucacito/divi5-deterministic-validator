@@ -150,16 +150,16 @@ final class StudioScreen
 
             <div id="aied-lab-status" class="aied-lab-status" role="status" aria-live="polite"></div>
 
+            <nav class="aied-lab-nav" aria-label="<?php esc_attr_e( 'Steps', 'jhmg-ai-editor-for-divi-5' ); ?>">
+                <ol class="aied-lab-stepper">
+                    <?php foreach ( self::steps() as $n => $label ) : ?>
+                        <li><button type="button" class="aied-lab-step" data-goto="<?php echo esc_attr( (string) $n ); ?>"<?php if ( 1 === $n ) : ?> aria-current="step"<?php endif; ?>><span class="aied-lab-step__num"><?php echo esc_html( (string) $n ); ?></span> <span class="aied-lab-step__label"><?php echo esc_html( $label ); ?></span></button></li>
+                    <?php endforeach; ?>
+                </ol>
+            </nav>
+
             <div class="aied-lab-layout">
                 <div class="aied-lab-form">
-                    <nav class="aied-lab-nav" aria-label="<?php esc_attr_e( 'Steps', 'jhmg-ai-editor-for-divi-5' ); ?>">
-                        <ol class="aied-lab-stepper">
-                            <?php foreach ( self::steps() as $n => $label ) : ?>
-                                <li><button type="button" class="aied-lab-step" data-goto="<?php echo esc_attr( (string) $n ); ?>"<?php if ( 1 === $n ) : ?> aria-current="step"<?php endif; ?>><span class="aied-lab-step__num"><?php echo esc_html( (string) $n ); ?></span> <?php echo esc_html( $label ); ?></button></li>
-                            <?php endforeach; ?>
-                        </ol>
-                    </nav>
-
                     <?php $steps = self::steps(); ?>
                     <section class="aied-card aied-lab-panel" data-step="1" aria-labelledby="aied-lab-h1">
                         <h2 id="aied-lab-h1" tabindex="-1"><?php echo esc_html( $steps[1] ); ?></h2>

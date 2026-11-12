@@ -23,19 +23,30 @@
 .aied-lab-layout { width: 100%; display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); gap: 20px; align-items: start; }
 .aied-lab-form { min-width: 0; }
 
-/* Stepper: a real list of buttons; the current step is bold, underlined and numbered, not only coloured. */
-.aied-lab-stepper { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 14px; padding: 0; }
-.aied-lab-stepper li { margin: 0; }
+/* Step bar: one row across the whole width above the form and the preview. Five equal steps joined by thin dividers, each a flat
+   tab with a numbered marker. The current step is bold with an accent underline and a filled marker (not colour alone);
+   earlier steps have an accent-outlined marker. It is a real list of buttons, so Tab and Enter work as before. */
+.aied-lab-nav { width: 100%; margin: 0 0 16px; }
+.aied-lab-stepper {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0;
+    background: var(--aied-surface); border: 1px solid var(--aied-line); border-radius: 8px; overflow: hidden;
+}
+.aied-lab-stepper li { margin: 0; min-width: 0; }
+.aied-lab-stepper li + li { border-left: 1px solid var(--aied-line); }
 .aied-lab-step {
-    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; cursor: pointer;
-    border: 1px solid var(--aied-line); border-radius: 999px; background: var(--aied-surface);
-    color: var(--aied-ink); font-size: 13px;
+    display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 14px 16px; cursor: pointer;
+    border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent;
+    color: var(--aied-muted); font-size: 14px; line-height: 1.3; text-align: left;
 }
+.aied-lab-step:hover { background: rgba(0, 0, 0, .03); color: var(--aied-ink); }
+.aied-lab-step__label { min-width: 0; overflow-wrap: anywhere; }
 .aied-lab-step__num {
-    display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
-    border: 1px solid currentColor; font-size: 11px; font-weight: 700;
+    flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+    border: 1.5px solid currentColor; font-size: 12px; font-weight: 700;
 }
-.aied-lab-step[aria-current="step"] { border-color: var(--aied-accent); color: var(--aied-accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.aied-lab-stepper li:has(~ li > .aied-lab-step[aria-current="step"]) .aied-lab-step { color: var(--aied-ink); }
+.aied-lab-stepper li:has(~ li > .aied-lab-step[aria-current="step"]) .aied-lab-step__num { border-color: var(--aied-accent); color: var(--aied-accent); }
+.aied-lab-step[aria-current="step"] { border-bottom-color: var(--aied-accent); color: var(--aied-ink); font-weight: 700; }
 .aied-lab-step[aria-current="step"] .aied-lab-step__num { background: var(--aied-accent); border-color: var(--aied-accent); color: #fff; }
 .aied-lab-step:focus-visible, .aied-lab button:focus-visible, .aied-lab select:focus-visible, .aied-lab input:focus-visible, .aied-lab textarea:focus-visible, .aied-lab a:focus-visible {
     outline: 2px solid var(--aied-accent); outline-offset: 2px;
@@ -105,7 +116,8 @@
     .aied-lab-preview { position: static; }
 }
 @media (max-width: 782px) {
-    .aied-lab-step { font-size: 12px; padding: 6px 8px; }
+    .aied-lab-step { justify-content: center; padding: 12px 6px; }
+    .aied-lab-step__label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .aied-lab-languages { max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) {

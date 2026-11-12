@@ -561,6 +561,27 @@ class StudioScreenTest extends TestCase
         $this->assertMatchesRegularExpression( '/\.aied--lab > \*:not\(\.aied-view\)[^{]*\{[^}]*max-width:\s*1120px/s', $css );
     }
 
+    /**
+     * The step bar is one horizontal row across the whole width above the form and the preview (not pills inside the
+     * narrow form column): the nav sits before the layout, the five steps share the width, and a step is a flat tab
+     * with a numbered marker, not a rounded pill.
+     */
+    public function testTheStepBarIsOneFullWidthRowAboveTheLayout(): void
+    {
+        $xpath = $this->dom( $this->render() );
+        $this->assertSame( 0, $xpath->query( '//div[contains(@class,"aied-lab-form")]//nav[contains(@class,"aied-lab-nav")]' )->length, 'the bar is not inside the form column' );
+        $this->assertSame( 1, $xpath->query( '//nav[contains(@class,"aied-lab-nav")]/following-sibling::div[contains(@class,"aied-lab-layout")]' )->length, 'the bar comes right before the layout' );
+        $this->assertSame( 1, $xpath->query( '//div[@id="aied-lab-app"]/nav[contains(@class,"aied-lab-nav")]' )->length, 'the bar is a direct child of the app, so the 1120px cap of the other blocks does not reach it' );
+
+        $css = (string) file_get_contents( __DIR__ . '/../wp-plugin/assets/studio.css' );
+        $this->assertMatchesRegularExpression( '/\.aied-lab-nav\s*\{[^}]*width:\s*100%/', $css );
+        $this->assertMatchesRegularExpression( '/\.aied-lab-stepper\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/s', $css, 'five equal columns across the full width' );
+        preg_match( '/\.aied-lab-step\s*\{[^}]*\}/s', $css, $step );
+        $this->assertNotEmpty( $step, 'the step rule exists' );
+        $this->assertStringNotContainsString( 'border-radius: 999px', $step[0], 'a step is a flat tab, not a pill' );
+        $this->assertStringContainsString( 'aria-current="step"', $css, 'the current step is styled from aria-current' );
+    }
+
     /** Fix round 1, I1: no handler keeps a section object of its own; each looks the section up by key when it fires. */
     public function testNoHandlerHoldsAStaleSection(): void
     {
