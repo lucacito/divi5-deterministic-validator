@@ -79,7 +79,45 @@ $batchCount = static fn (): int => (int) $wpdb->get_var( 'SELECT COUNT(*) FROM '
 $errHas     = static fn ( array $r, string $needle ): bool => null !== $r['error'] && false !== stripos( (string) $r['error']['message'], $needle );
 
 /** The whole stored preset data, as Divi's own reader returns it (legacy entries and the group list included). */
-$fingerprint = static fn (): string => md5( serialize( GlobalPresets::read() ) );
+/**
+ * Divi 5.19's own save migrates the OTHER stored presets as a side effect (found 2026-12-01 on 5.19.1): an old item's `version` is raised
+ * (5.1.1 -> 5.18.0), its animation settings move from `styleAttrs` to a new `renderAttrs` key, and an empty `group` list appears. That is
+ * Divi's migration, not the add-on writing; it is ignored here, and ONLY it: names, ids, types, every other attribute and the item set
+ * still have to match byte for byte.
+ */
+$strip = null;
+$strip = static function ( $v ) use ( &$strip ) {
+    if ( ! is_array( $v ) ) {
+        return $v;
+    }
+    unset( $v['animation'] );
+    foreach ( $v as $k => $x ) {
+        $v[ $k ] = $strip( $x );
+    }
+
+    return $v;
+};
+$norm  = static function ( array $data ) use ( $strip ): array {
+    if ( isset( $data['group'] ) && [] === $data['group'] ) {
+        unset( $data['group'] );
+    }
+    foreach ( (array) ( $data['module'] ?? [] ) as $m => $entry ) {
+        foreach ( (array) ( is_array( $entry ) ? ( $entry['items'] ?? [] ) : [] ) as $id => $it ) {
+            if ( is_array( $it ) ) {
+                unset( $it['version'], $it['renderAttrs'] );
+                foreach ( [ 'attrs', 'styleAttrs' ] as $k ) {
+                    if ( isset( $it[ $k ] ) ) {
+                        $it[ $k ] = $strip( $it[ $k ] );
+                    }
+                }
+                $data['module'][ $m ]['items'][ $id ] = $it;
+            }
+        }
+    }
+
+    return $data;
+};
+$fingerprint = static fn (): string => md5( serialize( $norm( (array) GlobalPresets::read() ) ) );
 $total       = static function (): int {
     $n = 0;
     foreach ( (array) ( GlobalPresets::read()['module'] ?? [] ) as $entry ) {
@@ -89,13 +127,13 @@ $total       = static function (): int {
     return $n;
 };
 /** The whole data without one preset id (its module entry is kept, even when that leaves it empty). */
-$without = static function ( string $id ): string {
+$without = static function ( string $id ) use ( $norm ): string {
     $data = (array) GlobalPresets::read();
     foreach ( array_keys( (array) ( $data['module'] ?? [] ) ) as $m ) {
         unset( $data['module'][ $m ]['items'][ $id ] );
     }
 
-    return md5( serialize( $data ) );
+    return md5( serialize( $norm( $data ) ) );
 };
 $item = static fn ( string $id ): ?array => GlobalPresets::find( (array) GlobalPresets::read(), $id )['item'] ?? null;
 
@@ -370,13 +408,13 @@ try {
     $defItem0   = (array) GlobalPresets::find( (array) GlobalPresets::read(), $headingDefault )['item'];
     $shell0     = ! array_key_exists( 'attrs', $defItem0 ) && ! array_key_exists( 'styleAttrs', $defItem0 );
     $fpNoDef    = $without( $headingDefault );
-    $dataNoStamp = static function () use ( $headingDefault, $defItem0 ): string {
+    $dataNoStamp = static function () use ( $headingDefault, $defItem0, $norm ): string {
         $data = (array) GlobalPresets::read();
         if ( isset( $data['module']['divi/heading']['items'][ $headingDefault ] ) ) {
             $data['module']['divi/heading']['items'][ $headingDefault ]['updated'] = $defItem0['updated'] ?? null; // undo refreshes this one stamp
         }
 
-        return md5( serialize( $data ) );
+        return md5( serialize( $norm( $data ) ) );
     };
     WP_CLI::log( 'shell check: the divi/heading default preset ' . $headingDefault . ( $shell0 ? ' is an empty shell (no attrs, no styleAttrs keys)' : ' has attrs on this site' ) );
     $defAttr = [ 'title' => [ 'decoration' => [ 'font' => [ 'font' => [ 'desktop' => [ 'value' => [ 'size' => '53px', 'weight' => '700' ] ] ] ] ] ] ];
@@ -419,7 +457,7 @@ try {
     $defItem2 = (array) GlobalPresets::find( (array) GlobalPresets::read(), $headingDefault )['item'];
     $check( true === ( $un['result']['fully_undone'] ?? false ), "default heading: undo of batch {$defB} is fully_undone" );
     $check( $shell0 === ( ! array_key_exists( 'attrs', $defItem2 ) && ! array_key_exists( 'styleAttrs', $defItem2 ) ), 'default heading: after undo the item is back to its original kind (a shell has NO attrs and NO styleAttrs keys)' );
-    $check( $dataNoStamp() === md5( serialize( $dataStart ) ), "default heading: after undo the whole data equals the start, ignoring only that preset's `updated` stamp" );
+    $check( $dataNoStamp() === md5( serialize( $norm( $dataStart ) ) ), "default heading: after undo the whole data equals the start, ignoring only that preset's `updated` stamp" );
     $css = $render( (int) $defPage );
     $check( $pageRendered( $css, (int) $defPage, 'AIEDDEFAULTGATE' ), 'default heading: after undo the probe page rendered (so the next check is not an empty fetch)' );
     $check( ! $ruleHas( $css, $defCls, 'font-size:53px' ), 'default heading: after undo no rule for the default preset sets font-size:53px any more' );
@@ -436,7 +474,7 @@ try {
         if ( isset( $cur['module']['divi/heading']['items'][ $headingDefault ], $dataStart['module']['divi/heading']['items'][ $headingDefault ] ) ) {
             $cur['module']['divi/heading']['items'][ $headingDefault ]['updated'] = $dataStart['module']['divi/heading']['items'][ $headingDefault ]['updated'] ?? null;
         }
-        if ( serialize( $cur ) !== serialize( $dataStart ) ) {
+        if ( serialize( $norm( $cur ) ) !== serialize( $norm( $dataStart ) ) ) {
             $failures[] = 'the stored presets differed from the start after the run and were restored with GlobalPresets::save()';
             WP_CLI::log( 'FAIL  the stored presets differed from the start after the run: restored from the snapshot taken through Divi\'s own reader' );
         } else {
