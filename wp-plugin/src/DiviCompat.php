@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class DiviCompat
 {
     /** Newest Divi major.minor whose modules have been render-verified (see docs/module-verification-*.json). */
-    public const TESTED = '5.15';
+    public const TESTED = '5.19';
 
     /** @return array{level:string, message:string} */
     public static function status( ?string $installed, string $tested = self::TESTED ): array
@@ -27,7 +27,7 @@ final class DiviCompat
                 'level'   => 'newer',
                 'message' => sprintf(
                     /* translators: 1: installed Divi version, 2: newest tested Divi version */
-                    __( 'Divi %1$s is newer than the newest version this plugin was verified on (%2$s). Editing still works, but pages that use brand-new Divi modules may be rejected until a plugin update adds them.', 'jhmg-ai-editor-for-divi-5' ),
+                    __( 'Divi %1$s is newer than the newest version this plugin was verified on (%2$s). Editing still works: a module this plugin has not verified is left exactly as it is on a page that already has it, and only a new or changed one is refused until a plugin update adds it.', 'jhmg-ai-editor-for-divi-5' ),
                     $inst,
                     $test
                 ),

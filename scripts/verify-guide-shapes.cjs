@@ -26,7 +26,7 @@ const wp = (...a) => execFileSync('docker', ['compose', 'exec', '-T', 'wpcli', '
 const fails = [];
 const check = (ok, label) => { console.log((ok ? 'PASS  ' : 'FAIL  ') + label); if (!ok) fails.push(label); };
 
-const V = '5.15.1';
+const V = '5.19.1';
 const BS = String.fromCharCode(92);
 // WordPress's block attribute serialisation: < > & -- as unicode escapes.
 const esc = (j) => j.split('--').join(BS + 'u002d' + BS + 'u002d').split('<').join(BS + 'u003c').split('>').join(BS + 'u003e').split('&').join(BS + 'u0026');
@@ -74,10 +74,10 @@ function makePage(label, content) {
     for (const w of [1280, 900, 400]) sizes.push(await measure(id, w, style(), ['SIZEMARK', 'font-size']));
     check(sizes.join(',') === '48px,36px,24px', `headline size per device: desktop/tablet/phone = ${sizes.join(' / ')} (expected 48px / 36px / 24px)`);
 
-    // ---- 2. text size and alignment per device
+    // ---- 2. text size and alignment per device (alignment is the module's orientation: Divi 5.19 ignores the body font's textAlign)
     id = makePage('text', page(oneColumn([mod('text', { content: { innerContent: { desktop: { value: '<p>TEXTMARK</p>' } } } }, {
       'content.decoration.bodyFont.body.font.desktop.value.size': '20px', 'content.decoration.bodyFont.body.font.phone.value.size': '15px',
-      'content.decoration.bodyFont.body.font.desktop.value.textAlign': 'center', 'content.decoration.bodyFont.body.font.phone.value.textAlign': 'left' })])));
+      'module.advanced.text.text.desktop.value.orientation': 'center', 'module.advanced.text.text.phone.value.orientation': 'left' })])));
     const t1 = await measure(id, 1280, style(), ['TEXTMARK', 'font-size']);
     const t2 = await measure(id, 400, style(), ['TEXTMARK', 'font-size']);
     check(t1 === '20px' && t2 === '15px', `text size per device: ${t1} -> ${t2} (expected 20px -> 15px)`);

@@ -102,6 +102,8 @@ requires `edit_pages` and only lists pages the user can `edit_post`; every page
 read/write re-checks `edit_post`. String arguments are type-checked (non-strings → 400 /
 -32602), never cast.
 
+**Kept modules** (4.19.1, `PreservedBlocks`, called by `LayoutGate::check` when a baseline is given): a page that already holds a Divi module the validator has not render-verified (the 28 `needs-real-export` ones: WooCommerce page modules, Contact Form 7, Gravity Forms, Imagely Gallery, Payment Button, or a module from another plugin) can still be edited. An unknown block is not reported when the stored page holds the identical block (same type, attributes and children, counted: a copy beyond what the page had is refused); a new or changed one is refused exactly as before, and a brand-new page (no baseline) stays strict. Only `UNKNOWN_MODULE_TYPE` and the `UNEXPECTED_CHILD_TYPE` it causes are lifted; every other rule still applies. The validator itself (`src/`) is untouched and still strict. Cause (2026-12-01, a wordpress.org review): a user on Divi 5.19 could not save any page with such a module on it; it was NOT a new Divi module (5.16 to 5.19.1 add no module type; the 28 unverified are the same as on 5.15.1). Same family as the 4.x `divi/signup-custom-field` fix.
+
 **Images:** `wp-plugin/assets/images/` is an original, generated pack of 44 SVGs
 (`scripts/generate-image-pack.php`, byte-deterministic; `manifest.json`). Recipes
 store images as `{{aied:image:<token>}}`; `ImageTokens` resolves them to site-local

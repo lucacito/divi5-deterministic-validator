@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class LayoutGate
 {
-    /** @param ?string $baseline the page's current stored content (code already there is preserved), or null for new content */
+    /** @param ?string $baseline the page's current stored content (code and modules already there are preserved), or null for new content */
     public static function check( string $content, ?string $baseline = null ): ValidationResult
     {
         // Oversized content never reaches the validator: only the policy's single "too large" violation is returned.
@@ -25,7 +25,10 @@ final class LayoutGate
             return new ValidationResult( CodePolicy::violations( $content ) );
         }
 
-        return self::merge( ( new Validator() )->validateContent( $content ), CodePolicy::violations( $content, $baseline ) );
+        // A block of an unverified module that the stored page already holds, unchanged, is kept (PreservedBlocks).
+        $verdict = PreservedBlocks::filter( ( new Validator() )->validateContent( $content ), $content, $baseline );
+
+        return self::merge( $verdict, CodePolicy::violations( $content, $baseline ) );
     }
 
     /** A full layout envelope (JSON with a `post_content` string). */

@@ -2,8 +2,8 @@
 Contributors:      lucaslopvet
 Tags:              divi, divi 5, mcp, claude, chatgpt
 Requires at least: 6.0
-Tested up to:      7.1
-Stable tag:        4.19.0
+Tested up to:      7.2
+Stable tag:        4.19.1
 Requires PHP:      8.1
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -304,6 +304,12 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 
 == Changelog ==
 
+= 4.19.1 =
+* Fixed: a page that already contains a Divi module this plugin has not verified (a WooCommerce page module, Contact Form 7, Gravity Forms, a module added by another plugin) can now be edited. Before, any save was refused as soon as such a module was on the page, even when your assistant did not touch it. Now the module is kept exactly as it is, and only a new, changed or copied one is refused. Everything else on the page is checked as before.
+* Updated: checked against Divi 5.19.1. All modules verified on 5.15.1 render the same on 5.19.1; no new module types were added to Divi in 5.16 to 5.19.
+* Fixed: the style guide told assistants to align a Text module with its body font; Divi 5.19 ignores that setting. It now teaches the module's alignment setting, which works on 5.19 (a Text module cannot be justified).
+* Updated: "Tested up to" WordPress 7.2.
+
 = 4.19.0 =
 * New: Lab. A page builder screen in the plugin (the Lab tab) where you answer a few questions (what the page is for, the look, the sections, your words and pictures), see a live preview, and save a draft page. The page is built from the plugin's proven section layouts, so it is checked before it is saved, like every other change.
 * New: `lab_build`, the tool that lets your AI assistant use Lab. It can read a Lab brief you started and fill in the words (it is told which parts are still empty and never overwrites what you changed in the meantime), or build a whole page from a short brief and save it as a draft. The brief is much smaller than the Divi markup of the same page. Available over MCP and the REST API, not in the ChatGPT Action. It is new: results with a given assistant have not been confirmed yet.
@@ -461,6 +467,9 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 4.19.1 =
+Fixes pages being refused when they contain a Divi module the plugin has not verified (for example a WooCommerce page module). Works with Divi 5.19.1.
 
 = 4.19.0 =
 Adds Lab, a tab where you answer a few questions, see a preview and save a draft page, and the `lab_build` tool so your assistant can fill in its words. New and not yet confirmed with every assistant. Nothing changes unless you use it.

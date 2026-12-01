@@ -3306,14 +3306,13 @@ each child's `sizing.phone.value.flexType = "24_24"`.
 ## Per-device (responsive) settings
 Most settings have one value per device under the same attribute, keyed `desktop`, `tablet` and `phone`
 (`tabletWide` and `phoneWide` are the in-between devices). Set the desktop value, then add `tablet` and `phone` only where
-they differ. All of these are verified on Divi 5.14, and again on 5.15.1, by measuring a real page at three screen widths (`make verify-guide-shapes`).
+they differ. All of these are verified on Divi 5.14, and again on 5.19.1, by measuring a real page at three screen widths (`make verify-guide-shapes`).
 
 **Smaller headline on phones** (48px on desktop, 36px on a tablet, 24px on a phone):
 `title.decoration.font.font.desktop.value.size` = "48px", `...tablet.value.size` = "36px", `...phone.value.size` = "24px".
 
 **Body text size and alignment per device** (a text module): `content.decoration.bodyFont.body.font.{bp}.value.size`
-and `.textAlign` (for example "center" on desktop, "left" on a phone). A heading's alignment is
-`title.decoration.font.font.{bp}.value.textAlign`.
+and `module.advanced.text.text.{bp}.value.orientation` (left/center, not textAlign). A heading: `title.decoration.font.font.{bp}.value.textAlign`.
 
 **Spacing per device**: `module.decoration.spacing.{bp}.value.padding.top` (also `.right`, `.bottom`, `.left`) and
 `margin.bottom`, for example "60px" on desktop and "20px" on a phone.
