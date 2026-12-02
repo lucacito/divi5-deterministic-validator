@@ -30,7 +30,7 @@ require_once __DIR__ . '/ContrastCheck.php';
 final class AccessibilityCheck
 {
     /** The most findings listed per tier; the real count is always given. */
-    public const MAX_LISTED = 25;
+    public const MAX_LISTED = 10;
 
     public const NOT_JUDGED = 'Not judged: keyboard use and focus order, screen reader behaviour, the quality of alt text, video captions, motion, link purpose from context, and anything the theme or the site\'s presets decide.';
 
@@ -119,11 +119,11 @@ final class AccessibilityCheck
                     }
                     $alt = self::plain( $block->attr( 'image.innerContent.desktop.value.alt' ) );
                     if ( null === $alt || '' === $alt ) {
-                        $possible[] = self::finding( 'IMAGE_ALT_MISSING', $path, 'The image has no alt text written in the layout. Divi may use the alt text from the Media Library instead; if there is none, a screen reader skips or reads the file name.', 'Write a short description of what the picture shows, or leave it empty on purpose only when the picture is decoration.' );
+                        $possible[] = self::finding( 'IMAGE_ALT_MISSING', $path, 'No alt text is written here (Divi may use the Media Library\'s alt text instead).', 'Describe the picture, or leave it empty only if it is decoration.' );
                     } elseif ( 1 === preg_match( self::FILE_EXT, $alt ) || 1 === preg_match( self::CAMERA, $alt ) ) {
                         $possible[] = self::finding( 'IMAGE_ALT_IS_FILENAME', $path, sprintf( 'The alt text "%s" looks like a file name, not a description.', self::cut( $alt ) ), 'Describe what the picture shows.' );
                     } elseif ( self::length( $alt ) > self::ALT_MAX ) {
-                        $possible[] = self::finding( 'IMAGE_ALT_TOO_LONG', $path, sprintf( 'The alt text is %d characters. Screen readers handle a short description best.', self::length( $alt ) ), 'Keep it to a sentence; put longer text in the page itself.' );
+                        $possible[] = self::finding( 'IMAGE_ALT_TOO_LONG', $path, sprintf( 'The alt text is %d characters; a sentence reads best.', self::length( $alt ) ), 'Shorten it; put longer text in the page.' );
                     }
                     break;
                 case 'divi/contact-field':
