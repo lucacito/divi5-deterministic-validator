@@ -91,6 +91,7 @@ require_once __DIR__ . '/StyleReferences.php';
 require_once __DIR__ . '/CodePolicy.php';
 require_once __DIR__ . '/PreservedBlocks.php';
 require_once __DIR__ . '/LockedBlocks.php';
+require_once __DIR__ . '/AccessibilityCheck.php';
 require_once __DIR__ . '/LayoutGate.php';
 require_once __DIR__ . '/EditTarget.php';
 require_once __DIR__ . '/PageEditor.php';

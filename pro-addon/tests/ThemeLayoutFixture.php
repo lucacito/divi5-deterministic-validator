@@ -36,9 +36,13 @@ trait ThemeLayoutFixture
         return str_replace( 'wp:divi/shop {"builderVersion":"5.14.0"} /', 'wp:divi/search {"builderVersion":"5.14.0"} /', self::header() );
     }
 
+    /**
+     * A layout the checks refuse even when the stored page already holds it: a section inside a column. (An unknown module
+     * the stored page already holds is kept since 4.19.1, so it can no longer stand for "a stored layout that fails".)
+     */
     private static function invalid(): string
     {
-        return str_replace( 'wp:divi/shop', 'wp:divi/not-a-module', self::header() );
+        return str_replace( '<!-- wp:divi/shop {"builderVersion":"5.14.0"} /-->', '<!-- wp:divi/section {"builderVersion":"5.14.0"} /-->', self::header() );
     }
 
     /** header() with a custom-CSS attribute on the shop module. */

@@ -38,7 +38,7 @@ final class DesignCheck
         'hover_states'                => [ 'why' => 'Hover, focus and other states are not judged.' ],
         'tablet_and_phone'            => [ 'why' => 'Only the desktop values are judged.' ],
         'theme_and_custom_styles'     => [ 'why' => 'Colors set by the theme, the Customizer, presets or other plugins\' styles are not judged.' ],
-        'other_accessibility'         => [ 'why' => 'Accessibility other than color contrast (keyboard use, screen readers, quality of alt text) is not checked at all.' ],
+        'other_accessibility'         => [ 'why' => 'Accessibility beyond color contrast and the structure checks under `accessibility` (heading order, empty headings, buttons and form fields, image alt text present) is not judged: keyboard use and focus, screen reader behaviour and the quality of alt text.' ],
     ];
 
     /**
@@ -63,17 +63,23 @@ final class DesignCheck
 
         $defaults = DefaultFallbacks::check( $content, $moduleHasPreset );
 
+        $access   = AccessibilityCheck::check( $content );
+        $accessIn = [] === $access['definite'] && [] === $access['possible']
+            ? [ 'status' => 'ok' ]
+            : [ 'status' => 'problems', 'definite' => array_slice( $access['definite'], 0, AccessibilityCheck::MAX_LISTED ), 'possible' => array_slice( $access['possible'], 0, AccessibilityCheck::MAX_LISTED ), 'count' => count( $access['definite'] ) + count( $access['possible'] ), 'note' => 'Advice only, not a statement of compliance with any standard or law. Contrast is reported under `contrast`.' ];
+
         $checks = [
             'contrast'          => [ 'status' => $contrast['status'] ] + $contrast,
             'style_references'  => $refs,
             'variety'           => $variety,
             'default_fallbacks' => $defaults,
+            'accessibility'     => $accessIn,
         ];
         $problems   = 0;
         $notChecked = [];
         foreach ( $checks as $name => $check ) {
             if ( 'problems' === $check['status'] ) {
-                $problems += 'contrast' === $name ? count( (array) $check['problems'] ) : ( 'default_fallbacks' === $name ? count( (array) ( $check['findings'] ?? [] ) ) : 1 );
+                $problems += 'contrast' === $name ? count( (array) $check['problems'] ) : ( 'default_fallbacks' === $name ? count( (array) ( $check['findings'] ?? [] ) ) : ( 'accessibility' === $name ? (int) $check['count'] : 1 ) );
             } elseif ( 'not_checked' === $check['status'] ) {
                 $notChecked[] = $name;
             }

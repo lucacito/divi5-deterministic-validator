@@ -188,7 +188,7 @@ class ContrastCheckTest extends TestCase
     public function testDesignCheckCombinesTheChecksAndSaysWhatItDidNotCheck(): void
     {
         $r = DesignCheck::run( $this->page( [ 'color' => '#ffffff' ], '#f5f5f5' ), null );
-        $this->assertSame( [ 'contrast', 'style_references', 'variety', 'default_fallbacks' ], array_keys( $r['checks'] ) );
+        $this->assertSame( [ 'contrast', 'style_references', 'variety', 'default_fallbacks', 'accessibility' ], array_keys( $r['checks'] ) );
         $this->assertSame( 'problems', $r['checks']['contrast']['status'] );
         $this->assertSame( 1, $r['problem_count'] );
         $this->assertContains( 'style_references', $r['not_checked'], 'no site data: said, not passed' );
