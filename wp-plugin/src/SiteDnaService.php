@@ -39,7 +39,6 @@ final class SiteDnaService
                 'orderby'          => 'modified',
                 'order'            => 'DESC',
                 'no_found_rows'    => true,
-                'suppress_filters' => true,
             ] );
             foreach ( is_array( $posts ) ? $posts : [] as $post ) {
                 if ( $post instanceof \WP_Post && str_contains( (string) $post->post_content, '<!-- wp:divi/' ) && current_user_can( 'edit_post', $post->ID ) ) {

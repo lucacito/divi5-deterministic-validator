@@ -239,6 +239,7 @@ final class PageTexts
         if ( [] !== $stack ) {
             return [ 'refused' => 'MARKUP_UNBALANCED' ];
         }
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- exact PHP strip_tags: only whether any visible text is left, the same reading StudioSlots uses; wp_strip_all_tags is not available to the pure tests.
         if ( '' === trim( html_entity_decode( strip_tags( $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ) {
             return [ 'refused' => 'EMPTY' ];
         }

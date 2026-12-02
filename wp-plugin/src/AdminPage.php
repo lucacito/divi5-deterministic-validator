@@ -703,7 +703,7 @@ final class AdminPage
         } elseif ( $notice === 'suggestion_stale' ) {
             printf('<div class="notice notice-warning is-dismissible"><p>%s</p></div>', esc_html__( 'The page changed after that suggestion was made, so it no longer applies and nothing was saved. Ask your assistant to make the change again.', 'jhmg-ai-editor-for-divi-5' ));
         } elseif ( $notice === 'suggestion_invalid' ) {
-            printf('<div class="notice notice-warning is-dismissible"><p>%s</p></div>', esc_html__( 'That suggestion no longer passes the checks (for example a block was locked since), so it was not saved. You can reject it.', 'jhmg-ai-editor-for-divi-5' ));
+            printf('<div class="notice notice-warning is-dismissible"><p>%s</p></div>', esc_html__( 'That suggestion no longer passes the checks (for example a block was protected with LOCK since), so it was not saved. You can reject it.', 'jhmg-ai-editor-for-divi-5' ));
         } elseif ( $notice === 'suggestion_done' ) {
             printf('<div class="notice notice-info is-dismissible"><p>%s</p></div>', esc_html__( 'That suggestion was already decided.', 'jhmg-ai-editor-for-divi-5' ));
         } elseif ( $notice === 'suggestion_failed' ) {

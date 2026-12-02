@@ -179,6 +179,7 @@ final class AccessibilityCheck
         if ( ! is_string( $value ) ) {
             return null;
         }
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- exact PHP strip_tags: the visible text of a heading or label, with entities decoded after; wp_strip_all_tags is not available to the pure tests and also deletes script and style contents.
         $text = html_entity_decode( strip_tags( $value ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
         $text = preg_replace( '/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $text );
 
