@@ -129,6 +129,15 @@ $check( str_contains( $content( $id ), 'LOCK: price' ), 'A. the lock label is st
 $r = $rest( 'POST', '/pages/' . $id . '/edit', [ 'find' => 'Price 10', 'replace' => 'Price 9' ] );
 $check( 422 === $r['status'] && 'LOCKED_BLOCK_CHANGED' === ( $r['data']['violations'][0]['code'] ?? '' ), 'A. the REST find-and-replace cannot reach into it either' );
 
+// A restore by an assistant may not undo a lock (the owner locks the price after an earlier edit).
+$idr = $make( $prefix . 'restore', $layout( 'Restore me', false ) );
+$mcp( 'update_page_layout', [ 'page_id' => $idr, 'post_content' => str_replace( 'Restore me', 'Restore me, changed', $layout( 'Restore me', false ) ) ] );
+$vr = (int) ( $mcp( 'list_page_history', [ 'page_id' => $idr ] )['result']['versions'][0]['id'] ?? 0 );
+wp_update_post( wp_slash( [ 'ID' => $idr, 'post_content' => str_replace( 'Price 10', 'Price 12', $layout( 'Restore me, changed', true ) ) ] ) );
+$rr0 = $content( $idr );
+$rres = $vr > 0 ? $mcp( 'restore_page_version', [ 'page_id' => $idr, 'version_id' => $vr ] ) : [ 'isError' => false, 'result' => [] ];
+$check( $vr > 0 && $rres['isError'] && 'LOCKED_BLOCK_CHANGED' === ( $rres['result']['violations'][0]['code'] ?? '' ) && $content( $idr ) === $rr0, 'A. an assistant\'s restore cannot undo a lock' );
+
 // ---------------------------------------------------------------- B. Accessibility advisory
 $id2 = $make( $prefix . 'a11y', $layout( 'Heading one', false ) );
 $r   = $mcp( 'update_page_layout', [ 'page_id' => $id2, 'post_content' => $layout( 'Heading one', false, 'h4' ) ] );

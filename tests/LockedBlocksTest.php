@@ -161,6 +161,12 @@ class LockedBlocksTest extends TestCase
         $this->assertContains( 'LOCKED_BLOCK_CHANGED', $codes );
     }
 
+    public function testAnUnreadableStoredPageWhoseLayerIsNamedLikeAWordStartingWithLockIsNotBlocked(): void
+    {
+        $broken = '<!-- wp:divi/heading {"module":{"meta":{"adminLabel":{"desktop":{"value":"Lockheed Martin logos"}}}} /-->';
+        $this->assertNotContains( 'LOCKED_BLOCK_CHANGED', self::codes( self::page( self::heading( 'x' ) ), $broken ) );
+    }
+
     public function testAnUnreadableStoredPageWithoutALockIsNotBlockedByLocks(): void
     {
         $broken = '<!-- wp:divi/heading {"nope" /-->';

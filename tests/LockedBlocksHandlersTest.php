@@ -189,4 +189,51 @@ class LockedBlocksHandlersTest extends TestCase
         [ , $m ] = $this->mcp( 'create_page', [ 'title' => 'New', 'post_content' => self::layout( '5' ) ] );
         $this->assertTrue( $m['created'] );
     }
+
+    /** The owner locked the price after an earlier AI edit; restoring the older version would put the old price back. */
+    private function historyWithAnOlderPrice(): int
+    {
+        // v1 = the stored page with price 10 (the snapshot taken by the first save), then the owner edits the price and locks it.
+        [ , $m ] = $this->mcp( 'update_page_layout', [ 'page_id' => 5, 'post_content' => self::layout( '10', 'Hello world', false ) ] );
+        $this->assertTrue( $m['saved'] );
+        $this->page( str_replace( 'Price 10', 'Price 12', self::layout( '10', 'Hello world', true ) ) );
+
+        return (int) HistoryStore::summaries( 5 )[0]['id'];
+    }
+
+    public function testARestoreByAnAssistantCannotUndoALockOverMcpAndRest(): void
+    {
+        $this->page( self::layout( '10', 'Hello', false ) );
+        $version = $this->historyWithAnOlderPrice();
+        $current = $this->content();
+
+        [ , $m ] = $this->mcp( 'restore_page_version', [ 'page_id' => 5, 'version_id' => $version ] );
+        $this->assertFalse( $m['restored'] );
+        $this->assertSame( 'LOCKED_BLOCK_CHANGED', $m['violations'][0]['code'] );
+        $this->assertSame( $current, $this->content() );
+
+        $r = ( new RestController() )->history_restore( new \WP_REST_Request( [ 'version_id' => $version ], [ 'id' => 5 ] ) );
+        $this->assertSame( 422, $r->get_status() );
+        $this->assertSame( $current, $this->content() );
+    }
+
+    public function testTheAdminRestoreButtonIsThePersonsOwnActAndStillWorks(): void
+    {
+        $this->page( self::layout( '10', 'Hello', false ) );
+        $version = $this->historyWithAnOlderPrice();
+        $result  = \AiEditorDivi5\WP\HistoryService::restore( 5, $version );
+        $this->assertTrue( $result['ok'] );
+        $this->assertStringContainsString( 'Price 10', $this->content() );
+    }
+
+    public function testARestoreThatTouchesNoLockedBlockStillWorks(): void
+    {
+        $this->page( self::layout( '10', 'Hello', true ) );
+        [ , $m ] = $this->mcp( 'update_page_layout', [ 'page_id' => 5, 'post_content' => self::layout( '10', 'Hello again', true ) ] );
+        $this->assertTrue( $m['saved'] );
+        $version = (int) HistoryStore::summaries( 5 )[0]['id'];
+        [ , $r ] = $this->mcp( 'restore_page_version', [ 'page_id' => 5, 'version_id' => $version ] );
+        $this->assertTrue( $r['restored'] );
+        $this->assertStringContainsString( '"Hello"', $this->content() );
+    }
 }

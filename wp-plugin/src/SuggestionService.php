@@ -65,6 +65,14 @@ final class SuggestionService
         if ( ! SuggestionStore::decide( $id, SuggestionStore::APPROVED, get_current_user_id() ) ) {
             return self::answer( self::NOT_PENDING, 'That suggestion was just decided by someone else.' );
         }
+        // The page is read again now that this approval owns the decision: a save that landed since the first check reopens it.
+        $fresh = get_post( $pageId );
+        if ( ! $fresh instanceof \WP_Post || ! hash_equals( (string) $row['base_hash'], hash( 'sha256', (string) $fresh->post_content ) ) ) {
+            SuggestionStore::reopen( $id );
+            SuggestionStore::decide( $id, SuggestionStore::STALE, get_current_user_id() );
+
+            return self::answer( self::STALE, 'The page changed while you were approving, so the suggestion no longer applies and nothing was saved. Ask your assistant to make the change again.' );
+        }
         $newTitle = isset( $row['summary']['new_title'] ) && is_string( $row['summary']['new_title'] ) ? $row['summary']['new_title'] : null;
         if ( $content === $stored && null !== $newTitle ) {
             $write = HistoryService::writeTitle( $pageId, $newTitle, 'suggestion' );

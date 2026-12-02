@@ -133,6 +133,33 @@ final class HistoryService
         return HistoryStore::entry( $pageId, $versionId );
     }
 
+    /**
+     * restore() for an ASSISTANT's call (MCP and REST). A restore is the person's own earlier content, so it skips the layout gate by
+     * design, but it still may not undo a lock: a restore that would change or remove a block locked on the page as it stands is
+     * refused (`locked`), and with Suggestion mode on it is held for a person instead of saved (`held`). The admin Restore button
+     * calls restore() itself: it is the person's own explicit act.
+     *
+     * @return array<string,mixed>
+     */
+    public static function restoreForAssistant( int $pageId, int $versionId ): array
+    {
+        $target = self::entry( $pageId, $versionId );
+        if ( null !== $target ) {
+            $post    = get_post( $pageId );
+            $current = $post ? (string) $post->post_content : '';
+            $locked  = LockedBlocks::violations( (string) $target['content'], $current );
+            if ( [] !== $locked ) {
+                return [ 'ok' => false, 'error' => 'locked', 'message' => 'Restoring that version would change or remove a locked block, so nothing was restored.', 'violations' => ViolationReport::compact( $locked ), 'snapshot' => self::noSnapshot() ];
+            }
+            $held = SuggestionMode::hold( $pageId, $current, (string) $target['content'], 'restore_page_version' );
+            if ( null !== $held ) {
+                return [ 'ok' => false, 'error' => 'held', 'held' => $held, 'message' => 'Held for approval.', 'snapshot' => self::noSnapshot() ];
+            }
+        }
+
+        return self::restore( $pageId, $versionId );
+    }
+
     /** @return array<string,mixed> */
     public static function restore( int $pageId, int $versionId ): array
     {

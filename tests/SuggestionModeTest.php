@@ -340,4 +340,35 @@ final class SuggestionModeTest extends TestCase
         $this->nothingWasSaved();
         $this->assertSame( 'pending', SuggestionStore::get( $r['suggestion_id'] )['status'] );
     }
+
+    public function testARestoreByAnAssistantIsHeldToo(): void
+    {
+        SuggestionMode::set( false );
+        [ , $m ] = $this->mcp( 'update_page_layout', [ 'page_id' => 5, 'post_content' => self::layout( 'Pan fresco' ) ] );
+        $this->assertTrue( $m['saved'] );
+        $version = (int) HistoryStore::summaries( 5 )[0]['id'];
+        SuggestionMode::set( true );
+        $now = $this->content();
+        [ , $r, $err ] = $this->mcp( 'restore_page_version', [ 'page_id' => 5, 'version_id' => $version ] );
+        $this->assertFalse( $err );
+        $this->assertTrue( $r['proposed'] );
+        $this->assertSame( $now, $this->content(), 'nothing was restored yet' );
+        $this->assertSame( 'OK', SuggestionService::approve( $r['suggestion_id'] )['code'] );
+        $this->assertSame( self::layout(), $this->content() );
+        // The person's own Restore button is not held.
+        $result = \AiEditorDivi5\WP\HistoryService::restore( 5, $version );
+        $this->assertTrue( $result['ok'] );
+    }
+
+    public function testAFailedInsertKeepsTheOlderSuggestion(): void
+    {
+        [ , $first ] = $this->mcp( 'update_page_layout', [ 'page_id' => 5, 'post_content' => self::layout( 'First idea' ) ] );
+        $GLOBALS['wpdb']->failInserts = true;
+        [ , $second, $err ] = $this->mcp( 'update_page_layout', [ 'page_id' => 5, 'post_content' => self::layout( 'Second idea' ) ] );
+        $GLOBALS['wpdb']->failInserts = false;
+        $this->assertTrue( $err );
+        $this->assertSame( 'SUGGESTION_NOT_STORED', $second['code'] );
+        $this->assertNotNull( SuggestionStore::get( $first['suggestion_id'] ), 'the first suggestion is not lost' );
+        $this->assertSame( 1, SuggestionStore::pendingCount() );
+    }
 }

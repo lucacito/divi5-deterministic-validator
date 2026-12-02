@@ -54,9 +54,9 @@ final class SuggestionStore
         $table = SuggestionTable::name();
 
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-        // A newer suggestion for the same page by the same proposer replaces the older pending one.
-        $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE page_id = %d AND created_by = %d AND status = %s", $pageId, $user, self::PENDING ) );
-        if ( self::pendingCount() >= self::MAX_PENDING ) {
+        // The queue is full only counting what stays: a newer suggestion for the same page by the same proposer replaces the older one.
+        $others = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE status = %s AND NOT (page_id = %d AND created_by = %d)", self::PENDING, $pageId, $user ) );
+        if ( $others >= self::MAX_PENDING ) {
             return self::fail( self::TOO_MANY );
         }
         $ok = $wpdb->insert(
@@ -76,10 +76,15 @@ final class SuggestionStore
         );
         // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
         if ( false === $ok ) {
-            return self::fail( self::STORE_FAILED );
+            return self::fail( self::STORE_FAILED ); // the older suggestion is still there
         }
+        $newId = (int) $wpdb->insert_id;
+        // Only now, with the new one safely stored, the older pending ones of this page and proposer go.
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE page_id = %d AND created_by = %d AND status = %s AND id <> %d", $pageId, $user, self::PENDING, $newId ) );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
-        return [ 'ok' => true, 'id' => (int) $wpdb->insert_id, 'code' => null ];
+        return [ 'ok' => true, 'id' => $newId, 'code' => null ];
     }
 
     /** One suggestion, with its content, or null. @return array<string,mixed>|null */

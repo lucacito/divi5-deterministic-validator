@@ -600,7 +600,14 @@ final class RestController
         if (!isset($body['version_id']) || !is_numeric($body['version_id'])) {
             return new WP_Error('missing_field', 'Request body must include an integer "version_id".', ['status' => 400]);
         }
-        $result = HistoryService::restore($post->ID, (int) $body['version_id']);
+        $result = HistoryService::restoreForAssistant($post->ID, (int) $body['version_id']);
+        if (!$result['ok'] && $result['error'] === 'held') {
+            return new WP_REST_Response($result['held']['body'], $result['held']['status']);
+        }
+        if (!$result['ok'] && $result['error'] === 'locked') {
+            UsageTracker::log('restore_version', $post->ID, 'invalid');
+            return new WP_REST_Response(['restored' => false, 'message' => $result['message'], 'violations' => $result['violations']], 422);
+        }
         if (!$result['ok']) {
             UsageTracker::log('restore_version', $post->ID, 'error');
             return new WP_Error($result['error'], (string) $result['message'], ['status' => $result['error'] === 'version_not_found' ? 404 : 500]);

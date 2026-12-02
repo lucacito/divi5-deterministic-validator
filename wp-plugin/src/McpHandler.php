@@ -714,7 +714,17 @@ final class McpHandler
             return $post;
         }
         $versionId = (int) ($args['version_id'] ?? 0);
-        $result    = HistoryService::restore($post->ID, $versionId);
+        $result    = HistoryService::restoreForAssistant($post->ID, $versionId);
+        if (!$result['ok'] && $result['error'] === 'held') {
+            return $this->heldResult($id, $result['held']);
+        }
+        if (!$result['ok'] && $result['error'] === 'locked') {
+            UsageTracker::log('restore_version', $post->ID, 'invalid');
+            return $this->rpcResult($id, [
+                'content' => [['type' => 'text', 'text' => json_encode(['restored' => false, 'message' => $result['message'], 'violations' => $result['violations']])]],
+                'isError' => true,
+            ]);
+        }
         if (!$result['ok']) {
             UsageTracker::log('restore_version', $post->ID, 'error');
             return $this->rpcError($id, $result['error'] === 'version_not_found' ? -32602 : -32603, (string) $result['message']);

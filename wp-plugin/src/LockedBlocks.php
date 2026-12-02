@@ -34,7 +34,7 @@ final class LockedBlocks
     private const LABEL = '/^\s*(?:\x{1F512}|lock(?:ed)?(?![a-z0-9]))/iu';
 
     /** For a stored page that cannot be read: a layer name in the raw text that starts like a lock. */
-    private const RAW = '/"adminLabel"\s*:\s*\{\s*"desktop"\s*:\s*\{\s*"value"\s*:\s*"\s*(?:lock|\\\\ud83d\\\\udd12|\xF0\x9F\x94\x92)/i';
+    private const RAW = '/"adminLabel"\s*:\s*\{\s*"desktop"\s*:\s*\{\s*"value"\s*:\s*"\s*(?:lock(?:ed)?(?![a-z0-9])|\\\\ud83d\\\\udd12|\xF0\x9F\x94\x92)/i';
 
     public static function isLockLabel( string $label ): bool
     {
