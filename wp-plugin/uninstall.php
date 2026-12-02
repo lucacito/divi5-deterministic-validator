@@ -20,6 +20,7 @@ delete_transient( AiEditorDivi5\WP\StudioAjax::SWEEP_TRANSIENT );
 delete_option('ai_editor_divi5_db_version');
 delete_option( AiEditorDivi5\WP\ApprovalMode::OPTION );
 delete_option( AiEditorDivi5\WP\SuggestionMode::OPTION );
+delete_option( AiEditorDivi5\WP\SiteDnaStore::OPTION );
 delete_option( AiEditorDivi5\WP\OAuthSettings::OPTION );
 delete_option( AiEditorDivi5\WP\HistorySources::OPTION );
 // The aied_prev_* preview transients are not deleted here: each one expires on its own within 30 minutes.

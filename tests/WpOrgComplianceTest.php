@@ -46,6 +46,7 @@ class WpOrgComplianceTest extends TestCase
         'src/StyleKits.php'      => ['self::DATA' => "DATA = __DIR__ . '/../data/style-kits.json' (bundled)"],
         // html_to_divi styles plan (Task 5, controller ruling 1): the Google font family names Divi ships, read from the bundled copy only.
         'src/HtmlFonts.php'      => ['self::DATA' => "DATA = __DIR__ . '/../data/google-fonts-names.txt' (bundled)"],
+        'src/SiteDna.php'        => ['self::WEIGHTS' => "WEIGHTS = __DIR__ . '/../data/font-weights.json' (bundled copy of Divi's own font table for the families the looks use)", 'self::NAMES' => "NAMES = __DIR__ . '/../data/google-fonts-names.txt' (bundled)"],
         'src/ImagePack.php'      => ['$path ?? self::DEFAULT_PATH' => "DEFAULT_PATH = __DIR__ . '/../assets/images/manifest.json'; \$path is only passed by tests"],
     ];
 
@@ -106,6 +107,7 @@ class WpOrgComplianceTest extends TestCase
         'src/OAuthTable.php'    => 'stores the OAuth table schema version for migrations (ai_editor_divi5_oauth_db_version), like HistoryTable',
         'src/StudioTable.php'   => 'stores the Studio brief table schema version for migrations (ai_editor_divi5_studio_db_version), like OAuthTable',
         'src/SuggestionMode.php' => 'stores the site owner\'s own Suggestion-mode setting (ai_editor_divi5_suggestion_mode); changed only from the nonce-protected admin form, never by the AI, exactly like ApprovalMode',
+        'src/SiteDnaStore.php'   => 'stores the look the site owner chose to take from their own site (ai_editor_divi5_site_language); written only from the nonce-protected admin form after the checks passed, never by an AI tool',
         'src/SuggestionTable.php' => 'stores the suggestions table schema version for migrations (ai_editor_divi5_suggestions_db_version), like StudioTable',
     ];
 

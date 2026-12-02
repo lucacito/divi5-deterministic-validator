@@ -89,8 +89,14 @@ final class DesignLanguages
         if ( null !== self::$cache ) {
             return self::$cache;
         }
-        $raw = is_readable( self::DATA ) ? file_get_contents( self::DATA ) : false;
-        return self::$cache = self::parse( false === $raw ? '' : $raw );
+        $raw       = is_readable( self::DATA ) ? file_get_contents( self::DATA ) : false;
+        $languages = self::parse( false === $raw ? '' : $raw );
+        // The owner's own look taken from the site (Site DNA), when they chose to use it and it is still a valid language.
+        $site = class_exists( SiteDnaStore::class ) ? SiteDnaStore::get() : null;
+        if ( null !== $site && ! in_array( $site['id'], array_column( $languages, 'id' ), true ) ) {
+            $languages[] = $site;
+        }
+        return self::$cache = $languages;
     }
 
     /**

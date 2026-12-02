@@ -34,6 +34,7 @@ final class AdminPage
         add_action('admin_post_ai_editor_divi5_toggle_suggestions', [$this, 'handleToggleSuggestions']);
         add_action('admin_post_ai_editor_divi5_suggestion_decide', [$this, 'handleSuggestionDecide']);
         add_action('admin_post_ai_editor_divi5_suggestion_preview', [$this, 'handleSuggestionPreview']);
+        add_action('admin_post_ai_editor_divi5_site_dna', [$this, 'handleSiteDna']);
         add_action('admin_post_' . WhatsNew::ACTION, [$this, 'handleDismissWhatsNew']);
         add_action('wp_ajax_ai_editor_divi5_diagnose', [$this, 'handleDiagnose']);
         StudioAjax::register();
@@ -165,6 +166,31 @@ final class AdminPage
         $on = '1' === sanitize_text_field( wp_unslash( $_POST['require_preview'] ?? '' ) );
         ApprovalMode::set( $on );
         $this->redirect('settings', $on ? 'approval_on' : 'approval_off');
+    }
+
+    /** The Settings card for "Your site's look": read the site, show the look, use it or remove it. One action, three buttons. */
+    public function handleSiteDna(): void
+    {
+        $this->guard('ai_editor_divi5_site_dna'); // guard() verifies the nonce via check_admin_referer().
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() verified the nonce above.
+        $do = isset( $_POST['site_dna'] ) ? sanitize_key( wp_unslash( $_POST['site_dna'] ) ) : '';
+        $user = get_current_user_id();
+        if ( 'read' === $do ) {
+            SiteDnaService::remember( $user, SiteDnaService::analyse() );
+            $this->redirect( 'settings', 'site_dna_ready' );
+        }
+        if ( 'use' === $do ) {
+            $this->redirect( 'settings', SiteDnaService::adopt( $user ) ? 'site_dna_used' : 'site_dna_failed' );
+        }
+        if ( 'discard' === $do ) {
+            SiteDnaService::forget( $user );
+            $this->redirect( 'settings' );
+        }
+        if ( 'remove' === $do ) {
+            SiteDnaStore::delete();
+            $this->redirect( 'settings', 'site_dna_removed' );
+        }
+        $this->redirect( 'settings', 'site_dna_failed' );
     }
 
     public function handleToggleSuggestions(): void
@@ -655,6 +681,9 @@ final class AdminPage
             'approval_off'       => __( 'Approval mode is off.', 'jhmg-ai-editor-for-divi-5' ),
             'suggestions_on'     => __( 'Suggestion mode is on. Your AI assistant\'s changes now wait here for your approval before anything is saved.', 'jhmg-ai-editor-for-divi-5' ),
             'suggestions_off'    => __( 'Suggestion mode is off. Your AI assistant\'s changes are saved as soon as they pass the checks. Suggestions already waiting stay on the Dashboard.', 'jhmg-ai-editor-for-divi-5' ),
+            'site_dna_ready'     => __( 'Your site was read. Look at the result below and use it, or discard it.', 'jhmg-ai-editor-for-divi-5' ),
+            'site_dna_used'      => __( 'Your site\'s look is on. It is now a design language called "site" that your AI assistant and Lab can use for new pages.', 'jhmg-ai-editor-for-divi-5' ),
+            'site_dna_removed'   => __( 'Your site\'s look was removed. The ten built-in looks are unchanged.', 'jhmg-ai-editor-for-divi-5' ),
             'suggestion_approved' => __( 'Approved and saved. You can undo it from Recent AI edits below.', 'jhmg-ai-editor-for-divi-5' ),
             'suggestion_rejected' => __( 'Rejected. The page was not changed.', 'jhmg-ai-editor-for-divi-5' ),
             'history_sources_saved' => __( 'Undo history settings saved.', 'jhmg-ai-editor-for-divi-5' ),
@@ -669,6 +698,8 @@ final class AdminPage
             printf('<div class="notice notice-warning is-dismissible"><p>%s</p></div>', esc_html__( 'Previous version restored, but the version it replaced could not be kept, so this restore cannot be undone from here.', 'jhmg-ai-editor-for-divi-5' ));
         } elseif ( $notice === 'oauth_failed' ) {
             printf('<div class="notice notice-error is-dismissible"><p>%s</p></div>', esc_html__( 'Sign-in could not be turned on: the database table could not be created. Ask your host to let WordPress create tables, then try again.', 'jhmg-ai-editor-for-divi-5' ));
+        } elseif ( $notice === 'site_dna_failed' ) {
+            printf('<div class="notice notice-error is-dismissible"><p>%s</p></div>', esc_html__( 'That look could not be used: it expired (they are kept for 15 minutes) or it did not pass the readability checks. Read your site again.', 'jhmg-ai-editor-for-divi-5' ));
         } elseif ( $notice === 'suggestion_stale' ) {
             printf('<div class="notice notice-warning is-dismissible"><p>%s</p></div>', esc_html__( 'The page changed after that suggestion was made, so it no longer applies and nothing was saved. Ask your assistant to make the change again.', 'jhmg-ai-editor-for-divi-5' ));
         } elseif ( $notice === 'suggestion_invalid' ) {
@@ -1016,6 +1047,84 @@ final class AdminPage
         <?php
     }
 
+    /** One swatch of a derived palette. Only a #rrggbb value is ever written into the style attribute. */
+    private static function swatch( string $label, mixed $hex ): void
+    {
+        if ( ! is_string( $hex ) || 1 !== preg_match( '/^#[0-9a-f]{6}$/i', $hex ) ) {
+            return;
+        }
+        printf(
+            '<span style="display:inline-block;margin:0 10px 6px 0;text-align:center"><span style="display:block;width:56px;height:32px;border:1px solid #c3c4c7;background:%s"></span><small>%s</small></span>',
+            esc_attr( $hex ),
+            esc_html( $label )
+        );
+    }
+
+    /** The Settings card that takes a design language from the site's own pages (Site DNA). */
+    public function siteDnaCard(): void
+    {
+        $active  = SiteDnaStore::get();
+        $user    = get_current_user_id();
+        $preview = SiteDnaService::preview( $user );
+        $lang    = null !== $preview && $preview['ok'] && is_array( $preview['language'] ) ? $preview['language'] : $active;
+        $button  = static function ( string $do, string $label, bool $primary = false ): void {
+            ?>
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block">
+                <input type="hidden" name="action" value="ai_editor_divi5_site_dna">
+                <input type="hidden" name="site_dna" value="<?php echo esc_attr( $do ); ?>">
+                <?php wp_nonce_field( 'ai_editor_divi5_site_dna' ); ?>
+                <button type="submit" class="button<?php echo $primary ? ' button-primary' : ''; ?>"><?php echo esc_html( $label ); ?></button>
+            </form>
+            <?php
+        };
+        ?>
+        <div class="aied-card" id="aied-site-dna">
+            <h3><?php esc_html_e( 'Your site\'s look', 'jhmg-ai-editor-for-divi-5' ); ?></h3>
+            <p class="aied-muted"><?php esc_html_e( 'New pages can look like the pages you already have. This reads the colours, fonts, button corners and section spacing your own pages use (it only reads, and changes nothing), makes a look from them called "site", and checks that every built-in section stays readable in it. Colours are changed only where they would not be readable, and the result lists every change. Nothing is used until you press the button.', 'jhmg-ai-editor-for-divi-5' ); ?></p>
+            <?php if ( null !== $preview && ! $preview['ok'] ) : ?>
+                <div class="notice notice-warning inline"><p><strong><?php esc_html_e( 'Not enough to make a look:', 'jhmg-ai-editor-for-divi-5' ); ?></strong>
+                    <?php echo esc_html( implode( ' ', array_map( 'strval', $preview['problems'] ) ) ); ?></p></div>
+            <?php endif; ?>
+            <?php if ( null !== $lang ) :
+                $colors = (array) $lang['colors'];
+                $report = null !== $preview && $preview['ok'] ? (array) $preview['report'] : [];
+                ?>
+                <p><strong><?php echo esc_html( null !== $preview && $preview['ok'] ? __( 'The look found on your site:', 'jhmg-ai-editor-for-divi-5' ) : __( 'Your site\'s look is on:', 'jhmg-ai-editor-for-divi-5' ) ); ?></strong></p>
+                <p>
+                    <?php foreach ( [ 'bg' => __( 'Page', 'jhmg-ai-editor-for-divi-5' ), 'surface' => __( 'Cards', 'jhmg-ai-editor-for-divi-5' ), 'text' => __( 'Text', 'jhmg-ai-editor-for-divi-5' ), 'muted' => __( 'Quiet text', 'jhmg-ai-editor-for-divi-5' ), 'accent' => __( 'Accent', 'jhmg-ai-editor-for-divi-5' ), 'accent_text' => __( 'On accent', 'jhmg-ai-editor-for-divi-5' ), 'border' => __( 'Lines', 'jhmg-ai-editor-for-divi-5' ) ] as $key => $label ) {
+                        self::swatch( $label, $colors[ $key ] ?? null );
+                    } ?>
+                </p>
+                <p class="aied-muted"><?php
+                    /* translators: 1: display font, 2: body font, 3: style kit id, 4: desktop section padding in px */
+                    echo esc_html( sprintf( __( 'Fonts: %1$s and %2$s. Buttons and cards: the "%3$s" look. Sections: %4$dpx top and bottom on desktop.', 'jhmg-ai-editor-for-divi-5' ), (string) $lang['fonts']['display'], (string) $lang['fonts']['body'], (string) $lang['kit'], (int) $lang['section_space']['desktop'] ) );
+                ?></p>
+                <?php foreach ( [ 'adjusted' => __( 'Changed to stay readable', 'jhmg-ai-editor-for-divi-5' ), 'kept' => __( 'Kept from the built-in look', 'jhmg-ai-editor-for-divi-5' ) ] as $key => $heading ) :
+                    $items = (array) ( $report[ $key ] ?? [] );
+                    if ( [] === $items ) {
+                        continue;
+                    } ?>
+                    <p><strong><?php echo esc_html( $heading ); ?>:</strong></p>
+                    <ul class="ul-disc"><?php foreach ( $items as $item ) : ?><li><?php echo esc_html( (string) $item ); ?></li><?php endforeach; ?></ul>
+                <?php endforeach; ?>
+            <?php endif; ?>
+            <p>
+                <?php
+                if ( null !== $preview && $preview['ok'] ) {
+                    $button( 'use', __( 'Use this look', 'jhmg-ai-editor-for-divi-5' ), true );
+                    $button( 'discard', __( 'Discard', 'jhmg-ai-editor-for-divi-5' ) );
+                } else {
+                    $button( 'read', null !== $active ? __( 'Read my site again', 'jhmg-ai-editor-for-divi-5' ) : __( 'Read my site\'s look', 'jhmg-ai-editor-for-divi-5' ), null === $active );
+                    if ( null !== $active ) {
+                        $button( 'remove', __( 'Remove it', 'jhmg-ai-editor-for-divi-5' ) );
+                    }
+                }
+                ?>
+            </p>
+        </div>
+        <?php
+    }
+
     /** The Settings card for the optional Suggestion mode: changes wait for a person's approval. */
     public function suggestionModeCard(): void
     {
@@ -1205,6 +1314,7 @@ final class AdminPage
 
         <?php $this->approvalCard(); ?>
         <?php $this->suggestionModeCard(); ?>
+        <?php $this->siteDnaCard(); ?>
         <?php $this->historySourcesCard(); ?>
         <?php $this->aiInstructionsCard(); ?>
         <?php OAuthAdmin::card(); ?>
