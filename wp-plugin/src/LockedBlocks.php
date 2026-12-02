@@ -160,7 +160,10 @@ final class LockedBlocks
         foreach ( $block->children() as $i => $child ) {
             $kids[] = self::collect( $child, $mine . '[' . $i . ']', $inside || null !== $label, $locked, $have, $count );
         }
-        $print = sha1( (string) json_encode( [ $block->name(), $block->attrs(), $kids ], JSON_PARTIAL_OUTPUT_ON_ERROR ) );
+        // builderVersion is the one key that is not content: assistants re-stamp it on every block (LayoutDiff ignores it too).
+        $attrs = $block->attrs();
+        unset( $attrs['builderVersion'] );
+        $print = sha1( (string) json_encode( [ $block->name(), $attrs, $kids ], JSON_PARTIAL_OUTPUT_ON_ERROR ) );
         if ( null !== $slot ) {
             $locked[ $slot ]['print'] = $print;
         }

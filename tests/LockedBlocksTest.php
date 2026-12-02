@@ -89,6 +89,16 @@ class LockedBlocksTest extends TestCase
         $this->assertSame( [ 'LOCKED_BLOCK_CHANGED' ], self::codes( $changed, $before ) );
     }
 
+    public function testRestampingTheBuilderVersionIsNotAChange(): void
+    {
+        // Assistants often re-stamp builderVersion on every block; the layout diff ignores that key and so does a lock.
+        $before = self::page( self::heading( 'Price: 10', 'LOCK: price' ) );
+        $after  = str_replace( '5.19.1', '5.8.0', $before );
+        $this->assertSame( [], self::codes( $after, $before ) );
+        $changed = str_replace( 'Price: 10', 'Price: 1', $after );
+        $this->assertSame( [ 'LOCKED_BLOCK_CHANGED' ], self::codes( $changed, $before ) );
+    }
+
     public function testMovingALockedBlockUnchangedIsAllowed(): void
     {
         $before = self::page( self::heading( 'Price: 10', 'LOCK: price' ) . self::heading( 'Hello' ) );
