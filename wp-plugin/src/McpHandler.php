@@ -198,6 +198,7 @@ final class McpHandler
             'create_page'        => $this->toolCreatePage($id, $arguments),
             'html_to_divi'       => $this->toolHtmlToDivi($id, $arguments),
             'lab_build'          => $this->toolLabBuild($id, $arguments),
+            'page_texts'         => $this->toolPageTexts($id, $arguments),
             default              => $this->extensionCall($id, $name, $arguments),
         };
     }
@@ -411,7 +412,7 @@ final class McpHandler
         $plan = TitleChange::plan((string) $post->post_title, (string) $post->post_content, $hasContent ? $content : null, $titleArg);
 
         if (!$hasContent) {
-            return $this->toolUpdateTitleOnly($id, $pageId, $plan, $dryRun);
+            return $this->toolUpdateTitleOnly($id, $pageId, (string) $post->post_content, $plan, $dryRun);
         }
 
         if ($dryRun) {
@@ -437,6 +438,12 @@ final class McpHandler
                 ])]],
                 'isError' => true,
             ]);
+        }
+
+        // Suggestion mode (a person approves first): the change is held, not saved.
+        $held = SuggestionMode::hold($pageId, (string) $post->post_content, $content, 'update_page_layout', $plan['writeTitle']);
+        if ($held !== null) {
+            return $this->heldResult($id, $held);
         }
 
         if (!ApprovalMode::consume($pageId, $plan['subject'], $plan['base'])) {
@@ -482,7 +489,7 @@ final class McpHandler
      *
      * @param array{present:bool, changed:bool, writeTitle:?string, report:?array<string,mixed>, subject:string, base:string, message:?string} $plan TitleChange::plan()
      */
-    private function toolUpdateTitleOnly(mixed $id, int $pageId, array $plan, bool $dryRun): WP_REST_Response
+    private function toolUpdateTitleOnly(mixed $id, int $pageId, string $stored, array $plan, bool $dryRun): WP_REST_Response
     {
         $report      = (array) $plan['report'];
         $titleBefore = (string) $report['before'];
@@ -515,6 +522,11 @@ final class McpHandler
                     'message'        => $plan['message'],
                 ])]],
             ]);
+        }
+
+        $held = SuggestionMode::hold($pageId, $stored, $stored, 'update_page_layout', (string) $plan['writeTitle']);
+        if ($held !== null) {
+            return $this->heldResult($id, $held);
         }
 
         if (!ApprovalMode::consume($pageId, $plan['subject'], $plan['base'])) {
@@ -611,6 +623,11 @@ final class McpHandler
                 ])]],
                 'isError' => true,
             ]);
+        }
+
+        $held = SuggestionMode::hold($pageId, (string) $post->post_content, $edit['content'], 'edit_page_content');
+        if ($held !== null) {
+            return $this->heldResult($id, $held);
         }
 
         if (!ApprovalMode::consume($pageId, $edit['content'], (string) $post->post_content)) {
@@ -864,6 +881,30 @@ final class McpHandler
         }
 
         // 404, 409, 422 and 500 are normal results the assistant can act on (isError true).
+        return $this->rpcResult($id, [
+            'content' => [['type' => 'text', 'text' => wp_json_encode($out['body'])]],
+            'isError' => $out['status'] >= 400,
+        ]);
+    }
+
+    /** A change held by Suggestion mode: not an error unless the queue refused it. */
+    private function heldResult(mixed $id, array $held): WP_REST_Response
+    {
+        return $this->rpcResult($id, [
+            'content' => [['type' => 'text', 'text' => wp_json_encode($held['body'])]],
+            'isError' => $held['status'] >= 400,
+        ]);
+    }
+
+    private function toolPageTexts(mixed $id, array $args): WP_REST_Response
+    {
+        $out = PageTextsService::run($args);
+        if ($out['status'] === 400 || $out['status'] === 403 || $out['status'] === 404) {
+            // A bad argument, a missing right or a missing page: the same JSON-RPC error every other page tool uses.
+            return $this->rpcError($id, -32602, (string) ($out['body']['error'] ?? 'Invalid arguments.'));
+        }
+
+        // 409, 422, 428 and 500 are normal results the assistant can act on (isError true).
         return $this->rpcResult($id, [
             'content' => [['type' => 'text', 'text' => wp_json_encode($out['body'])]],
             'isError' => $out['status'] >= 400,

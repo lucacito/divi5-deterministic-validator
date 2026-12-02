@@ -31,6 +31,9 @@ final class AdminPage
         add_action('admin_post_ai_editor_divi5_review_done',        [$this, 'handleReviewDone']);
         add_action('admin_post_ai_editor_divi5_toggle_approval', [$this, 'handleToggleApproval']);
         add_action('admin_post_ai_editor_divi5_history_sources', [$this, 'handleHistorySources']);
+        add_action('admin_post_ai_editor_divi5_toggle_suggestions', [$this, 'handleToggleSuggestions']);
+        add_action('admin_post_ai_editor_divi5_suggestion_decide', [$this, 'handleSuggestionDecide']);
+        add_action('admin_post_ai_editor_divi5_suggestion_preview', [$this, 'handleSuggestionPreview']);
         add_action('admin_post_' . WhatsNew::ACTION, [$this, 'handleDismissWhatsNew']);
         add_action('wp_ajax_ai_editor_divi5_diagnose', [$this, 'handleDiagnose']);
         StudioAjax::register();
@@ -162,6 +165,55 @@ final class AdminPage
         $on = '1' === sanitize_text_field( wp_unslash( $_POST['require_preview'] ?? '' ) );
         ApprovalMode::set( $on );
         $this->redirect('settings', $on ? 'approval_on' : 'approval_off');
+    }
+
+    public function handleToggleSuggestions(): void
+    {
+        $this->guard('ai_editor_divi5_toggle_suggestions'); // guard() verifies the nonce via check_admin_referer().
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() verified the nonce above.
+        $on = '1' === sanitize_text_field( wp_unslash( $_POST['suggestion_mode'] ?? '' ) );
+        SuggestionMode::set( $on );
+        $this->redirect('settings', $on ? 'suggestions_on' : 'suggestions_off');
+    }
+
+    /** Approve or reject one held suggestion. The id is the only thing trusted from the form; the service checks the rest. */
+    public function handleSuggestionDecide(): void
+    {
+        $this->guard('ai_editor_divi5_suggestion_decide'); // guard() verifies the nonce via check_admin_referer().
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() verified the nonce above.
+        $id = isset( $_POST['suggestion_id'] ) ? absint( wp_unslash( $_POST['suggestion_id'] ) ) : 0;
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() verified the nonce above.
+        $decision = isset( $_POST['decision'] ) ? sanitize_key( wp_unslash( $_POST['decision'] ) ) : '';
+        if ( 'approve' !== $decision && 'reject' !== $decision ) {
+            $this->redirect( 'dashboard', 'suggestion_failed' );
+        }
+        $out    = 'approve' === $decision ? SuggestionService::approve( $id ) : SuggestionService::reject( $id );
+        $notice = match ( $out['code'] ) {
+            SuggestionService::OK    => 'approve' === $decision ? 'suggestion_approved' : 'suggestion_rejected',
+            SuggestionService::STALE => 'suggestion_stale',
+            SuggestionService::INVALID => 'suggestion_invalid',
+            SuggestionService::NOT_PENDING => 'suggestion_done',
+            default => 'suggestion_failed',
+        };
+        $this->redirect( 'dashboard', $notice );
+    }
+
+    /** Opens a held suggestion as a page, on the person's own temporary preview draft. */
+    public function handleSuggestionPreview(): void
+    {
+        $this->guard('ai_editor_divi5_suggestion_preview'); // guard() verifies the nonce via check_admin_referer().
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() verified the nonce above.
+        $id  = isset( $_POST['suggestion_id'] ) ? absint( wp_unslash( $_POST['suggestion_id'] ) ) : 0;
+        $out = SuggestionService::preview( $id );
+        if ( SuggestionService::OK !== $out['code'] ) {
+            $this->redirect( 'dashboard', 'suggestion_failed' );
+        }
+        if ( isset( $out['url'] ) && is_string( $out['url'] ) && '' !== $out['url'] ) {
+            wp_safe_redirect( $out['url'] );
+            exit;
+        }
+        // The preview draft could not be made: show the suggested markup as inert text instead.
+        wp_die( '<pre style="white-space:pre-wrap">' . esc_html( (string) ( $out['html'] ?? '' ) ) . '</pre>', esc_html__( 'Suggestion (markup)', 'jhmg-ai-editor-for-divi-5' ), [ 'response' => 200, 'back_link' => true ] );
     }
 
     public function handleHistorySources(): void
@@ -601,6 +653,10 @@ final class AdminPage
             'usage_cleared'      => __( 'Activity log cleared.', 'jhmg-ai-editor-for-divi-5' ),
             'approval_on'        => __( 'Approval mode is on. Your AI assistant must preview every edit to a page\'s content before it can save it.', 'jhmg-ai-editor-for-divi-5' ),
             'approval_off'       => __( 'Approval mode is off.', 'jhmg-ai-editor-for-divi-5' ),
+            'suggestions_on'     => __( 'Suggestion mode is on. Your AI assistant\'s changes now wait here for your approval before anything is saved.', 'jhmg-ai-editor-for-divi-5' ),
+            'suggestions_off'    => __( 'Suggestion mode is off. Your AI assistant\'s changes are saved as soon as they pass the checks. Suggestions already waiting stay on the Dashboard.', 'jhmg-ai-editor-for-divi-5' ),
+            'suggestion_approved' => __( 'Approved and saved. You can undo it from Recent AI edits below.', 'jhmg-ai-editor-for-divi-5' ),
+            'suggestion_rejected' => __( 'Rejected. The page was not changed.', 'jhmg-ai-editor-for-divi-5' ),
             'history_sources_saved' => __( 'Undo history settings saved.', 'jhmg-ai-editor-for-divi-5' ),
             'oauth_on'           => __( 'Sign-in for Claude is on. Follow the steps below to add this site to claude.ai.', 'jhmg-ai-editor-for-divi-5' ),
             'oauth_off'          => __( 'Sign-in for Claude is off, and every connected app was disconnected.', 'jhmg-ai-editor-for-divi-5' ),
@@ -613,6 +669,14 @@ final class AdminPage
             printf('<div class="notice notice-warning is-dismissible"><p>%s</p></div>', esc_html__( 'Previous version restored, but the version it replaced could not be kept, so this restore cannot be undone from here.', 'jhmg-ai-editor-for-divi-5' ));
         } elseif ( $notice === 'oauth_failed' ) {
             printf('<div class="notice notice-error is-dismissible"><p>%s</p></div>', esc_html__( 'Sign-in could not be turned on: the database table could not be created. Ask your host to let WordPress create tables, then try again.', 'jhmg-ai-editor-for-divi-5' ));
+        } elseif ( $notice === 'suggestion_stale' ) {
+            printf('<div class="notice notice-warning is-dismissible"><p>%s</p></div>', esc_html__( 'The page changed after that suggestion was made, so it no longer applies and nothing was saved. Ask your assistant to make the change again.', 'jhmg-ai-editor-for-divi-5' ));
+        } elseif ( $notice === 'suggestion_invalid' ) {
+            printf('<div class="notice notice-warning is-dismissible"><p>%s</p></div>', esc_html__( 'That suggestion no longer passes the checks (for example a block was locked since), so it was not saved. You can reject it.', 'jhmg-ai-editor-for-divi-5' ));
+        } elseif ( $notice === 'suggestion_done' ) {
+            printf('<div class="notice notice-info is-dismissible"><p>%s</p></div>', esc_html__( 'That suggestion was already decided.', 'jhmg-ai-editor-for-divi-5' ));
+        } elseif ( $notice === 'suggestion_failed' ) {
+            printf('<div class="notice notice-error is-dismissible"><p>%s</p></div>', esc_html__( 'That suggestion could not be used: it may be gone, or you may not have permission to edit its page.', 'jhmg-ai-editor-for-divi-5' ));
         } elseif ( $notice === 'restore_failed' ) {
             printf('<div class="notice notice-error is-dismissible"><p>%s</p></div>', esc_html__( 'Could not restore that version.', 'jhmg-ai-editor-for-divi-5' ));
         }
@@ -727,6 +791,7 @@ final class AdminPage
         $connected = (int) $summary['total'] > 0;
         ?>
         <?php $this->whatsNewCard(); ?>
+        <?php $this->suggestionsCard(); ?>
         <div class="aied-hello">
             <h1><?php esc_html_e( 'Welcome 👋', 'jhmg-ai-editor-for-divi-5' ); ?></h1>
             <p><?php esc_html_e( 'Edit your Divi 5 site by chatting with your AI assistant. Here’s what to do next.', 'jhmg-ai-editor-for-divi-5' ); ?></p>
@@ -951,6 +1016,113 @@ final class AdminPage
         <?php
     }
 
+    /** The Settings card for the optional Suggestion mode: changes wait for a person's approval. */
+    public function suggestionModeCard(): void
+    {
+        $on = SuggestionMode::enabled();
+        ?>
+        <div class="aied-card">
+            <h3><?php esc_html_e( 'Suggestion mode', 'jhmg-ai-editor-for-divi-5' ); ?></h3>
+            <p class="aied-muted"><?php esc_html_e( 'When this is on, your AI assistant cannot change a page by itself. Its change is checked as always and then waits on the Dashboard, where you see the words that change, can open a real preview, and approve or reject it. An approved change is saved like any other and can be undone. Changes made in the Divi builder, new draft pages and the tools of other plugins are not held.', 'jhmg-ai-editor-for-divi-5' ); ?></p>
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                <input type="hidden" name="action" value="ai_editor_divi5_toggle_suggestions">
+                <?php wp_nonce_field( 'ai_editor_divi5_toggle_suggestions' ); ?>
+                <label>
+                    <input type="checkbox" name="suggestion_mode" value="1"<?php checked( $on ); ?>>
+                    <?php esc_html_e( 'Hold every change for my approval', 'jhmg-ai-editor-for-divi-5' ); ?>
+                </label>
+                <button type="submit" class="button"><?php esc_html_e( 'Save', 'jhmg-ai-editor-for-divi-5' ); ?></button>
+            </form>
+        </div>
+        <?php
+    }
+
+    /** The Dashboard card listing the suggestions waiting for a decision. Nothing at all when none waits. */
+    private function suggestionsCard(): void
+    {
+        $rows = SuggestionStore::pending();
+        if ( [] === $rows || ! current_user_can( 'edit_pages' ) ) {
+            return;
+        }
+        ?>
+        <div class="aied-card" id="aied-suggestions">
+            <div class="aied-card__head">
+                <h3><?php
+                /* translators: %d: number of suggestions waiting */
+                echo esc_html( sprintf( _n( '%d suggestion waiting for your approval', '%d suggestions waiting for your approval', count( $rows ), 'jhmg-ai-editor-for-divi-5' ), count( $rows ) ) ); ?></h3>
+            </div>
+            <p class="aied-muted"><?php esc_html_e( 'Your AI assistant proposed these changes. Nothing on the page has changed yet. Preview opens the suggested page in a new tab.', 'jhmg-ai-editor-for-divi-5' ); ?></p>
+            <table class="widefat striped">
+                <tbody>
+                <?php foreach ( $rows as $row ) :
+                    $title   = (string) get_the_title( (int) $row['page_id'] );
+                    $title   = '' === $title ? __( '(no title)', 'jhmg-ai-editor-for-divi-5' ) : $title;
+                    $ts      = strtotime( (string) $row['created_at'] . ' UTC' );
+                    $when    = false === $ts ? (string) $row['created_at'] : sprintf( /* translators: %s: how long ago */ __( '%s ago', 'jhmg-ai-editor-for-divi-5' ), human_time_diff( $ts ) );
+                    $full    = SuggestionStore::get( (int) $row['id'] );
+                    $texts   = is_array( $full ) ? (array) ( $full['summary']['texts'] ?? [] ) : [];
+                    ?>
+                    <tr>
+                        <td>
+                            <strong><?php echo esc_html( $title ); ?></strong>
+                            <div class="aied-muted"><?php echo esc_html( self::suggestionLine( (array) $row['summary'] ) ); ?> · <?php echo esc_html( $when ); ?> · <code><?php echo esc_html( (string) $row['tool'] ); ?></code></div>
+                            <?php if ( [] !== $texts ) : ?>
+                                <details>
+                                    <summary><?php esc_html_e( 'Show the words that change', 'jhmg-ai-editor-for-divi-5' ); ?></summary>
+                                    <ul>
+                                    <?php foreach ( $texts as $t ) : ?>
+                                        <li><del><?php echo esc_html( (string) ( $t['before'] ?? '' ) ); ?></del> → <ins><?php echo esc_html( (string) ( $t['after'] ?? '' ) ); ?></ins></li>
+                                    <?php endforeach; ?>
+                                    </ul>
+                                </details>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <?php foreach ( [ 'preview' => [ 'ai_editor_divi5_suggestion_preview', '', __( 'Preview', 'jhmg-ai-editor-for-divi-5' ), 'button' ], 'approve' => [ 'ai_editor_divi5_suggestion_decide', 'approve', __( 'Approve and save', 'jhmg-ai-editor-for-divi-5' ), 'button button-primary' ], 'reject' => [ 'ai_editor_divi5_suggestion_decide', 'reject', __( 'Reject', 'jhmg-ai-editor-for-divi-5' ), 'button' ] ] as $kind => [ $action, $decision, $label, $class ] ) : ?>
+                                <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block"<?php echo 'preview' === $kind ? ' target="_blank"' : ''; ?>>
+                                    <input type="hidden" name="action" value="<?php echo esc_attr( $action ); ?>">
+                                    <input type="hidden" name="suggestion_id" value="<?php echo esc_attr( (string) $row['id'] ); ?>">
+                                    <?php if ( '' !== $decision ) : ?><input type="hidden" name="decision" value="<?php echo esc_attr( $decision ); ?>"><?php endif; ?>
+                                    <?php wp_nonce_field( $action ); ?>
+                                    <button type="submit" class="<?php echo esc_attr( $class ); ?>"><?php echo esc_html( $label ); ?></button>
+                                </form>
+                            <?php endforeach; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php
+    }
+
+    /**
+     * One plain line about a suggestion for the Dashboard: how many words change, how many blocks, a new title.
+     *
+     * @param array<string,mixed> $summary SuggestionMode::summary()
+     */
+    public static function suggestionLine( array $summary ): string
+    {
+        $parts = [];
+        $words = (int) ( $summary['text_changes'] ?? 0 );
+        if ( $words > 0 ) {
+            /* translators: %d: number of changed texts */
+            $parts[] = sprintf( _n( '%d text changes', '%d texts change', $words, 'jhmg-ai-editor-for-divi-5' ), $words );
+        }
+        $layout = is_array( $summary['layout'] ?? null ) ? $summary['layout'] : [];
+        $blocks = (int) ( $layout['added'] ?? 0 ) + (int) ( $layout['removed'] ?? 0 ) + (int) ( $layout['changed'] ?? 0 );
+        if ( $blocks > 0 ) {
+            /* translators: 1: blocks added, 2: removed, 3: changed */
+            $parts[] = sprintf( __( 'blocks: %1$d added, %2$d removed, %3$d changed', 'jhmg-ai-editor-for-divi-5' ), (int) $layout['added'], (int) $layout['removed'], (int) $layout['changed'] );
+        }
+        if ( isset( $summary['new_title'] ) && is_string( $summary['new_title'] ) ) {
+            /* translators: %s: the new page title */
+            $parts[] = sprintf( __( 'new title: %s', 'jhmg-ai-editor-for-divi-5' ), $summary['new_title'] );
+        }
+
+        return [] === $parts ? __( 'a change to the page', 'jhmg-ai-editor-for-divi-5' ) : implode( ' · ', $parts );
+    }
+
     /** The Settings card for the optional "Require a preview before every save" mode. */
     public function approvalCard(): void
     {
@@ -1032,6 +1204,7 @@ final class AdminPage
         </div>
 
         <?php $this->approvalCard(); ?>
+        <?php $this->suggestionModeCard(); ?>
         <?php $this->historySourcesCard(); ?>
         <?php $this->aiInstructionsCard(); ?>
         <?php OAuthAdmin::card(); ?>

@@ -140,6 +140,7 @@ final class HistorySources
             self::BUILDER              => 'Divi builder',
             self::UNKNOWN              => 'Unknown source',
             self::LAB_TOOL             => self::LAB_NAME,
+            'suggestion'               => 'Approved suggestion',
             default                    => $tool,
         };
     }

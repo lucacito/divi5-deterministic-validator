@@ -260,9 +260,11 @@ final class StudioSlots
      * (the same JSON value, written the way RecipeTokens::encodeJson writes it).
      *
      * @param array<string|int,mixed> $values slot id => value
+     * @param list<string> $trustedHtml ids of text slots whose string value is inner HTML the CALLER has already made safe (PageTexts
+     *        does, by allowing only the original's own tags); it is written as it is. Empty for a Studio brief, whose text is always data.
      * @return array{markup:string,filled:list<string>,unfilled:list<string>,unknown:list<string>,refused:array<string,string>}
      */
-    public static function fill( string $rawMarkup, array $values ): array
+    public static function fill( string $rawMarkup, array $values, array $trustedHtml = [] ): array
     {
         $slots   = self::extract( $rawMarkup );
         $ids     = array_column( $slots, 'id' );
@@ -278,7 +280,9 @@ final class StudioSlots
             if ( ! array_key_exists( $s['id'], $values ) ) {
                 continue;
             }
-            $r = self::prepare( $s['kind'], $values[ $s['id'] ] );
+            $r = in_array( $s['id'], $trustedHtml, true ) && 'text' === $s['kind'] && is_string( $values[ $s['id'] ] ) && '' !== $values[ $s['id'] ]
+                ? [ 'value' => $values[ $s['id'] ] ]
+                : self::prepare( $s['kind'], $values[ $s['id'] ] );
             if ( isset( $r['refused'] ) ) {
                 $refused[ $s['id'] ] = $r['refused'];
             } elseif ( isset( $r['value'] ) ) {
@@ -413,6 +417,61 @@ final class StudioSlots
                 ++$k;
 
                 return isset( $map[ $k ] ) ? '<' . $tag . $attrs . '>' . $map[ $k ] . '</' . $tag . '>' : $m[0];
+            },
+            $html
+        ) ?? $html;
+    }
+
+    /**
+     * The inner HTML of the countable heading or paragraph number $element of an HTML field (the whole field for WHOLE), exactly
+     * as stored, or null when there is no such element. PageTexts shows it for a paragraph that carries inline markup.
+     */
+    public static function innerHtml( string $html, int $element ): ?string
+    {
+        if ( self::WHOLE === $element ) {
+            return $html;
+        }
+        if ( false === preg_match_all( self::ELEMENT, $html, $m, PREG_SET_ORDER ) ) {
+            return null;
+        }
+        $k = -1;
+        foreach ( $m as $el ) {
+            [ , , $inner ] = self::parts( $el );
+            if ( ! self::countable( $inner ) ) {
+                continue;
+            }
+            if ( ++$k === $element ) {
+                return $inner;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * An HTML field with the inner HTML of every countable element replaced by $f(inner) (the whole field when it is loose text):
+     * what is left around it is the field's structure. PageTexts uses it to compare two fields apart from their words.
+     *
+     * @param callable(string):string $f
+     */
+    public static function mapInner( string $html, callable $f ): string
+    {
+        $els = self::elements( $html );
+        if ( [] === $els ) {
+            return '' !== self::plain( $html ) && ! self::isDynamic( $html ) ? $f( $html ) : $html;
+        }
+        $k = -1;
+
+        return preg_replace_callback(
+            self::ELEMENT,
+            static function ( array $m ) use ( &$k, $f ): string {
+                [ $tag, $attrs, $inner ] = self::parts( $m );
+                if ( ! self::countable( $inner ) ) {
+                    return $m[0];
+                }
+                ++$k;
+
+                return '<' . $tag . $attrs . '>' . $f( $inner ) . '</' . $tag . '>';
             },
             $html
         ) ?? $html;

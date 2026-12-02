@@ -84,6 +84,27 @@ final class FakeWpdb
         );
     }
 
+    /** Stand-in for what dbDelta() does for the suggestions table. */
+    public function createSuggestionTable(): void
+    {
+        $this->pdo->exec(
+            "CREATE TABLE IF NOT EXISTS {$this->prefix}ai_editor_divi5_suggestions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                page_id INTEGER NOT NULL,
+                created_by INTEGER NOT NULL,
+                tool TEXT NOT NULL DEFAULT '',
+                base_hash TEXT NOT NULL,
+                content TEXT NOT NULL,
+                content_hash TEXT NOT NULL,
+                summary TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at TEXT NOT NULL,
+                decided_at TEXT NULL,
+                decided_by INTEGER NULL
+            )"
+        );
+    }
+
     public function get_charset_collate(): string
     {
         return '';

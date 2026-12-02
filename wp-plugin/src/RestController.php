@@ -63,6 +63,13 @@ final class RestController
             'permission_callback' => [$this, 'require_edit_posts'],
         ]);
 
+        // POST /page-texts — read a page's words as a table, or write new words into it (MCP + REST only)
+        register_rest_route(self::NS, '/page-texts', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'callback'            => [$this, 'page_texts'],
+            'permission_callback' => [$this, 'require_edit_posts'],
+        ]);
+
         // GET /site-structure — read-only post types, taxonomies, image sizes and ACF field groups
         register_rest_route(self::NS, '/site-structure', [
             'methods'             => WP_REST_Server::READABLE,
@@ -422,6 +429,11 @@ final class RestController
             ], 422);
         }
 
+        $held = SuggestionMode::hold($id, (string) $post->post_content, $content, 'update_page', $plan['writeTitle']);
+        if ($held !== null) {
+            return new WP_REST_Response($held['body'], $held['status']);
+        }
+
         if (!ApprovalMode::consume($id, $plan['subject'], $plan['base'])) {
             UsageTracker::log('update_page', $id, 'error');
             return new WP_REST_Response(ApprovalMode::refusal(), 428);
@@ -493,6 +505,11 @@ final class RestController
                 'page'           => $this->build_layout_envelope($post),
                 'message'        => $plan['message'],
             ], 200);
+        }
+
+        $held = SuggestionMode::hold($id, (string) $post->post_content, (string) $post->post_content, 'update_page', (string) $plan['writeTitle']);
+        if ($held !== null) {
+            return new WP_REST_Response($held['body'], $held['status']);
         }
 
         if (!ApprovalMode::consume($id, $plan['subject'], $plan['base'])) {
@@ -658,6 +675,11 @@ final class RestController
                 'violations' => ViolationReport::compact($result->violations()),
                 'message'    => 'Edit would make the layout invalid. Page was NOT updated.',
             ], 422);
+        }
+
+        $held = SuggestionMode::hold($id, (string) $post->post_content, $edit['content'], 'edit_page');
+        if ($held !== null) {
+            return new WP_REST_Response($held['body'], $held['status']);
         }
 
         if (!ApprovalMode::consume($id, $edit['content'], (string) $post->post_content)) {
@@ -828,6 +850,22 @@ final class RestController
         $out = StudioAssistant::run($body);
         if ($out['status'] === 403) {
             return new WP_Error('forbidden', (string) ($out['body']['error'] ?? 'Not allowed.'), ['status' => 403]);
+        }
+
+        return new WP_REST_Response($out['body'], $out['status']);
+    }
+
+    public function page_texts(WP_REST_Request $request): WP_REST_Response|WP_Error
+    {
+        $body = $request->get_json_params();
+        if (!is_array($body)) {
+            return new WP_Error('invalid_body', 'The request body must be a JSON object.', ['status' => 400]);
+        }
+        $out = PageTextsService::run($body);
+        if ($out['status'] === 400 || $out['status'] === 403 || $out['status'] === 404) {
+            $code = [400 => 'invalid_field', 403 => 'forbidden', 404 => 'not_found'][$out['status']];
+
+            return new WP_Error($code, (string) ($out['body']['error'] ?? 'Invalid request.'), ['status' => $out['status']]);
         }
 
         return new WP_REST_Response($out['body'], $out['status']);

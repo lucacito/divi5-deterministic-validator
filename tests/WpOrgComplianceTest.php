@@ -82,6 +82,7 @@ class WpOrgComplianceTest extends TestCase
         ['src/HistoryTable.php', "wp-admin/includes/upgrade.php", 'WordPress core include that provides dbDelta() for the history table'],
         ['src/OAuthTable.php', "wp-admin/includes/upgrade.php", 'WordPress core include that provides dbDelta() for the OAuth table'],
         ['src/StudioTable.php', "wp-admin/includes/upgrade.php", 'WordPress core include that provides dbDelta() for the Studio brief table'],
+        ['src/SuggestionTable.php', "wp-admin/includes/upgrade.php", 'WordPress core include that provides dbDelta() for the suggestions table'],
         // html_to_divi styles plan (Task 5, controller ruling 1): scoped to this one file and the substring ' Pro'; HtmlFontsTest enumerates every hit.
         ['data/google-fonts-names.txt', ' Pro', 'Google Fonts family names Divi ships (for example "Maven Pro"); a copy of fixtures/shapes/google-fonts-names.txt pinned by HtmlFontsTest, not wording'],
     ];
@@ -104,6 +105,8 @@ class WpOrgComplianceTest extends TestCase
         'src/HistorySources.php' => 'stores the site owner\'s own choice of which sources of page changes keep an undo point (ai_editor_divi5_history_sources); changed only from the nonce-protected Settings form, never by an AI tool',
         'src/OAuthTable.php'    => 'stores the OAuth table schema version for migrations (ai_editor_divi5_oauth_db_version), like HistoryTable',
         'src/StudioTable.php'   => 'stores the Studio brief table schema version for migrations (ai_editor_divi5_studio_db_version), like OAuthTable',
+        'src/SuggestionMode.php' => 'stores the site owner\'s own Suggestion-mode setting (ai_editor_divi5_suggestion_mode); changed only from the nonce-protected admin form, never by the AI, exactly like ApprovalMode',
+        'src/SuggestionTable.php' => 'stores the suggestions table schema version for migrations (ai_editor_divi5_suggestions_db_version), like StudioTable',
     ];
 
     /** @return array<string,string> relative path => contents */
@@ -389,13 +392,14 @@ class WpOrgComplianceTest extends TestCase
         $this->assertSame([
             'create_page', 'edit_page_content', 'get_custom_fields', 'get_image_guide', 'get_landing_guide', 'get_page_history_entry',
             'get_page_layout', 'get_product', 'get_section_recipes', 'get_site_guide', 'get_site_structure', 'get_style_guide',
-            'html_to_divi', 'lab_build', 'list_divi_pages', 'list_global_styles', 'list_media_images', 'list_page_history', 'list_products', 'restore_page_version',
+            'html_to_divi', 'lab_build', 'list_divi_pages', 'list_global_styles', 'list_media_images', 'list_page_history', 'list_products', 'page_texts', 'restore_page_version',
             'update_page_layout', 'validate_layout',
         ], $tools);
         // 20 tools: 4.9.0 adds the READ-ONLY list_products and get_product (the WooCommerce catalogue). Nothing is gated and nothing writes anything; no rule of this test is loosened.
         // 22 tools (4.19.0 adds lab_build, MCP and REST only); 21 tools: 4.10.0 adds html_to_divi (deterministic HTML to Divi 5 conversion). It is free, makes no remote call, reads nothing from the site's files, previews by default and saves only a new DRAFT page when asked, through the same validator gate as create_page. No rule of this test is loosened.
         // 22 tools: Lab's assistant tool lab_build (build a page from a short brief, or fill a brief a person started in the Lab screen). It is free, makes no remote call, calls no AI, never licence-gates and saves only a stored brief or a new DRAFT page, through the same validator gate as create_page. MCP and REST only. No rule of this test is loosened.
-        $this->assertCount(22, $tools);
+        // 23 tools: page_texts (read or rewrite the WORDS of a page, never its layout; MCP and REST only). It is free, makes no remote call, calls no AI, never licence-gates, and writes only through the same gates as an edit (history, approval mode, the layout gate) or into a new DRAFT copy.
+        $this->assertCount(23, $tools);
     }
 
     public function testVisibleProductNameIsTheFullJhmgName(): void
