@@ -28,7 +28,8 @@ final class LayoutGate
         // A block of an unverified module that the stored page already holds, unchanged, is kept (PreservedBlocks).
         $verdict = PreservedBlocks::filter( ( new Validator() )->validateContent( $content ), $content, $baseline );
 
-        return self::merge( $verdict, CodePolicy::violations( $content, $baseline ) );
+        // A block the owner locked (a layer name starting with LOCK) must come back exactly as stored (LockedBlocks).
+        return self::merge( $verdict, array_merge( CodePolicy::violations( $content, $baseline ), LockedBlocks::violations( $content, $baseline ) ) );
     }
 
     /** A full layout envelope (JSON with a `post_content` string). */
