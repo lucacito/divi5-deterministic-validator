@@ -12,6 +12,7 @@ use AiEditorDivi5\Pro\Kinds\ThemeLayoutKind;
 use AiEditorDivi5\Pro\ProTool;
 use AiEditorDivi5\Pro\Site\PreviewToken;
 use AiEditorDivi5\Pro\Site\SiteItems;
+use AiEditorDivi5\Pro\SuggestionGate;
 use AiEditorDivi5\Pro\ThemeBuilder\LayoutCaches;
 use AiEditorDivi5\Pro\ThemeBuilder\ThemeLayouts;
 use AiEditorDivi5\WP\HistoryService;
@@ -206,6 +207,8 @@ final class FindReplaceSite implements ProTool
         $items   = [];
         $skipped = [];
         $layouts = false;
+        $held    = 0;
+        $refused = 0;
         foreach ( $plan as $p ) {
             $row = [ 'kind' => $p['kind'], 'id' => $p['id'], 'title' => $p['title'] ];
             if ( ! $p['valid'] ) {
@@ -219,6 +222,15 @@ final class FindReplaceSite implements ProTool
             if ( $map[ $p['id'] ] !== $p['hash'] ) {
                 $skipped[] = $row + [ 'reason' => 'changed_since_preview' ];
                 continue;
+            }
+            if ( SuggestionGate::active() ) {
+                // Suggestion mode: a page's change is held for the owner; a header or footer cannot be, so it is not saved.
+                $hold = 'page' === $p['kind'] ? SuggestionGate::hold( (int) $p['id'], self::NAME, (string) $p['new'] ) : [ 'reason' => SuggestionGate::REASON_UNSUPPORTED ];
+                if ( null !== $hold ) {
+                    $skipped[] = $row + $hold;
+                    SuggestionGate::REASON_HELD === $hold['reason'] ? ++$held : ++$refused;
+                    continue;
+                }
             }
             $result = $write( $p['id'], $p['new'], self::NAME );
             if ( empty( $result['ok'] ) ) {
@@ -239,13 +251,14 @@ final class FindReplaceSite implements ProTool
             LayoutCaches::clear();
         }
         $skipped = array_merge( $skipped, self::dropped( $map, $plan ) );
+        $mode = $held + $refused > 0 ? [ 'suggestion_mode' => [ 'held' => $held, 'refused' => $refused ] ] : [];
         if ( [] === $items ) {
-            return [ 'changed' => false, 'dry_run' => false, 'replaced_in' => 0, 'skipped' => $skipped, 'message' => 'Nothing was saved.' ];
+            return [ 'changed' => false, 'dry_run' => false, 'replaced_in' => 0, 'skipped' => $skipped, 'message' => [] === $mode ? 'Nothing was saved.' : SuggestionGate::message( $held, $refused ) ] + $mode;
         }
         $short = strlen( $find ) > 60 ? substr( $find, 0, 57 ) . '...' : $find;
         $batch = $this->log->record( self::NAME, 'Replaced "' . $short . '" in ' . count( $items ) . ' item(s)', $items );
 
-        return BatchLog::attach( [ 'changed' => true, 'dry_run' => false, 'replaced_in' => count( $items ), 'skipped' => $skipped ], $batch );
+        return BatchLog::attach( [ 'changed' => true, 'dry_run' => false, 'replaced_in' => count( $items ), 'skipped' => $skipped ] + $mode + ( [] === $mode ? [] : [ 'message' => SuggestionGate::message( $held, $refused ) ] ), $batch );
     }
 
     /**

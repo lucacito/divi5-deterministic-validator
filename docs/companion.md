@@ -21,7 +21,7 @@ depend on it (capture works on any version, abilities do not).
 | Check a layout against fixed rules | `jhmg-ai-editor/validate-layout` (exact violation codes) |
 | Review the design of any page | `jhmg-ai-editor/check-design` (advice only) and `get-variety-advice` |
 | Undo | `jhmg-ai-editor/list-page-history`, `get-page-history-entry`, `restore-page-version` |
-| Read and write pages (still validated) | `list-divi-pages`, `get-page-layout`, `update-page-layout`, `edit-page-content`, `create-page` |
+| Read and write pages (still validated) | `list-divi-pages`, `get-page-layout`, `update-page-layout`, `edit-page-content`, `page-texts` (read a page's words, write new words back, or write them into a new draft copy), `create-page` |
 
 Pro adds, in the `jhmg-ai-editor-pro` category (needs the free plugin 4.17.0; an older one shows an admin notice asking you to update): `audit-site`, `design-review-site`, `find-replace-site`, `list-batches`,
 `start-batch`, `end-batch`, `undo-batch`, and for the header mega menu `get-mega-menu` (read-only) and `set-mega-menu` (apply, update or

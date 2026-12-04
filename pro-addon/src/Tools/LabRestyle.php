@@ -14,6 +14,7 @@ use AiEditorDivi5\Pro\Lab\LabLook;
 use AiEditorDivi5\Pro\Lab\LabSupport;
 use AiEditorDivi5\Pro\ProTool;
 use AiEditorDivi5\Pro\Site\PreviewToken;
+use AiEditorDivi5\Pro\SuggestionGate;
 use AiEditorDivi5\WP\DesignLanguages;
 use AiEditorDivi5\WP\EditTarget;
 use AiEditorDivi5\WP\HistoryService;
@@ -398,6 +399,7 @@ final class LabRestyle implements ProTool
         $skipped = [];
         $targets = [];
         $notUpdated = 0;
+        $refused    = 0;
         foreach ( $plan as $p ) {
             if ( ! isset( $p['new'] ) ) {
                 $skipped[] = self::row( $p );
@@ -410,6 +412,13 @@ final class LabRestyle implements ProTool
             }
             if ( ! hash_equals( (string) $map[ $p['id'] ], (string) $p['hash'] ) ) {
                 $skipped[] = $base + [ 'reason' => 'changed_since_preview' ];
+                continue;
+            }
+            // Suggestion mode: a restyle changes the page AND its Lab brief together, which a held suggestion cannot carry
+            // (approving only the page would leave the brief behind and Lab would read the page as edited). Refused, not saved.
+            if ( SuggestionGate::active() ) {
+                $skipped[] = $base + [ 'reason' => SuggestionGate::REASON_UNSUPPORTED ];
+                $refused++;
                 continue;
             }
 
@@ -440,7 +449,7 @@ final class LabRestyle implements ProTool
         }
         $restyled = count( $done );
         if ( [] === $items ) {
-            return [ 'changed' => false, 'dry_run' => false, 'restyled' => 0, 'brief_not_updated' => 0, 'pages' => [], 'skipped' => $skipped, 'message' => 'Nothing was saved.' ];
+            return [ 'changed' => false, 'dry_run' => false, 'restyled' => 0, 'brief_not_updated' => 0, 'pages' => [], 'skipped' => $skipped, 'message' => $refused > 0 ? SuggestionGate::message( 0, $refused ) : 'Nothing was saved.' ] + ( $refused > 0 ? [ 'suggestion_mode' => [ 'held' => 0, 'refused' => $refused ] ] : [] );
         }
         $to    = 1 === count( $targets ) ? (string) array_key_first( $targets ) : 'their new looks';
         $batch = $this->log->record( self::NAME, 'Restyled ' . $restyled . ' Lab page(s) to ' . $to, $items );

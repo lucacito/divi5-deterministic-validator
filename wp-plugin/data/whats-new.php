@@ -14,14 +14,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 return [
-    'version' => '4.19',
-    'title'   => __( 'What\'s new in 4.19', 'jhmg-ai-editor-for-divi-5' ),
+    'version' => '4.20',
+    'title'   => __( 'What\'s new in 4.20', 'jhmg-ai-editor-for-divi-5' ),
     'bullets' => [
-        __( 'Lab: a new tab where you answer a few questions and see a live preview of your page.', 'jhmg-ai-editor-for-divi-5' ),
-        __( 'Save the result as a draft page, checked before it is saved like every other change.', 'jhmg-ai-editor-for-divi-5' ),
-        __( 'Your AI assistant can fill in the words of a Lab brief you started, with the new lab_build tool.', 'jhmg-ai-editor-for-divi-5' ),
-        __( 'It never overwrites what you changed meanwhile.', 'jhmg-ai-editor-for-divi-5' ),
-        __( 'Lab is new and not yet confirmed with every assistant.', 'jhmg-ai-editor-for-divi-5' ),
+        __( 'Lock a part of a page: name its layer LOCK in Divi and no change made through this plugin can touch it.', 'jhmg-ai-editor-for-divi-5' ),
+        __( 'New tool page_texts: your assistant rewrites only the words of a page, for example to translate it into a draft.', 'jhmg-ai-editor-for-divi-5' ),
+        __( 'Optional Suggestion mode (Settings): your assistant\'s changes wait on the Dashboard for you to approve.', 'jhmg-ai-editor-for-divi-5' ),
+        __( 'Plain accessibility advice on every check, and Settings can learn the look of your own pages.', 'jhmg-ai-editor-for-divi-5' ),
+        __( 'These are new and not yet confirmed with every assistant.', 'jhmg-ai-editor-for-divi-5' ),
     ],
     'link'    => [
         'label' => __( 'See the full changelog', 'jhmg-ai-editor-for-divi-5' ),

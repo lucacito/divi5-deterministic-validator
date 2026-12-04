@@ -3,7 +3,7 @@ Contributors:      lucaslopvet
 Tags:              divi, divi 5, mcp, claude, chatgpt
 Requires at least: 6.0
 Tested up to:      7.2
-Stable tag:        4.19.1
+Stable tag:        4.20.0
 Requires PHP:      8.1
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -79,6 +79,7 @@ What to expect: your assistant, not the plugin, looks at the picture or reads th
 * **Understands Divi 5.15 components.** Pages that use shared components (reusable sections, rows and modules, including ones with Slots) can be read and edited. Your AI can see which components your site has and is told when a change would do nothing because the component owns that part.
 * **Warns before a page is hollowed out.** If a save would remove more than half of a page's text, images or modules, your AI is told and can put it back. Nothing is stopped: a deliberate rewrite is still yours to make.
 * **Small changes stay small.** Changing one phone number replaces just that text. The rest of the page is not rebuilt or touched.
+* **You stay in control.** Name a layer `LOCK` in Divi and no change made through this plugin can touch it. Optional Suggestion mode (Settings) makes your assistant's changes wait for your approval. Every check carries plain accessibility advice. New in 4.20.0.
 * **Preview before saving.** Your AI can ask what a change would do before it saves anything. It gets a list of the blocks and settings that would change, and the checker's verdict. Nothing is saved until it repeats the request for real.
 * **Matches your site.** Your AI can look up your site's own Divi colors and presets and reuse them, and it is told when a page uses one your site does not have. It cannot create or change presets or colors: that stays in Divi's Visual Builder.
 * **Proven building blocks.** 75 ready-made section patterns (heroes, feature grids, testimonials, contact forms and more), each one tested against the checker, plus landing-page guidance on the order of sections, headlines and calls to action.
@@ -96,7 +97,7 @@ What to expect: your assistant, not the plugin, looks at the picture or reads th
 * "Add a section with our opening hours under the hero on the About page."
 * "Undo the last change you made to the Services page."
 
-= What your AI assistant can do (22 tools) =
+= What your AI assistant can do (23 tools) =
 
 Read and check:
 
@@ -113,6 +114,7 @@ Edit and create:
 
 * `edit_page_content`: change one piece of text (an email, phone number, price or sentence) without rebuilding the page or Divi Project. Add `dry_run` to preview the change without saving it.
 * `update_page_layout`: save a new layout for a page or Divi Project, after the checker approves it. Add `dry_run` to preview what would change without saving it.
+* `page_texts`: read the words of a page or Divi Project as a short table of ids and texts, and write new words back without touching the layout, for example to translate a page into a new draft, proofread it or change its tone. Only the words change, which is checked before anything is saved; links, pictures and styling stay exactly as they are. A write is all or nothing and can be undone (available over MCP and the REST API, not in the ChatGPT Action).
 * `create_page`: create a new page. It is always saved as a draft for you to review and publish.
 * `html_to_divi`: turn HTML you already have (a page your assistant or another tool wrote) into a Divi 5 layout: the structure, all the copy, the links and the images, plus the basic colors, fonts and spacing where Divi can show them and the text stays readable. It previews by default and saves a new draft only when asked. Scripts, forms, embeds and site navigation are never converted and are listed in a report (available over MCP and the REST API, not in the ChatGPT Action).
 
@@ -140,13 +142,17 @@ On WordPress 6.9 and later the plugin also registers these abilities in the `jhm
 
 * Guidance: `get-style-guide`, `get-landing-guide`, `get-site-guide`, `get-image-guide`, `get-section-recipes` (filter by role, layout, mood, density and persuasion stage), `get-design-languages` and `get-variety-advice`.
 * Checks: `validate-layout` and `check-design`.
-* Pages and undo: `list-divi-pages`, `get-page-layout`, `update-page-layout`, `edit-page-content`, `create-page`, `list-page-history`, `get-page-history-entry` and `restore-page-version`. Every save is still checked first.
+* Pages and undo: `list-divi-pages`, `get-page-layout`, `update-page-layout`, `edit-page-content`, `page-texts`, `create-page`, `list-page-history`, `get-page-history-entry` and `restore-page-version`. Every save is still checked first.
 
 On older WordPress versions these abilities are simply not offered; everything else works the same.
 
 = Lab: answer a few questions, see a preview =
 
 New in 4.19.0. The Lab tab in the plugin's admin page builds a page without writing a prompt. You answer a few questions (what the page is for, the look, the sections, your words and pictures), see a live preview, and save a draft page. The page is made from the plugin's proven section layouts and is checked before it is saved, like every other change. Your assistant can also fill in the words of a brief you started, through the `lab_build` tool, and it never overwrites what you changed in the meantime. Lab is new, and results with any particular assistant have not been confirmed yet.
+
+= Lock, review and match =
+
+New in 4.20.0. **Locks:** name a section or block `LOCK: pricing` in Divi's Layers panel and no change made through this plugin can alter or remove it; rename the layer to release it. Changes made in the Divi builder itself are not stopped. **Accessibility advice:** every save, check and preview carries plain advice about skipped heading levels, empty headings, buttons and form fields without a label, images without alt text and text that is hard to read. It is advice only, never blocks a save, and is not a statement that a page meets any standard or law. **Suggestion mode** (Settings, off by default): your assistant's changes are checked and then wait on the Dashboard for you to preview, approve or reject; nothing on the page changes until you approve, and an approved change can be undone. **Your site's look** (Settings): the plugin reads up to 30 of your published pages and offers a design language made from your own colors, fonts, button corners and spacing, so new pages match the ones you have. Colors are changed only where they would not be readable, every change is listed, and nothing is used until you press the button. These are new and not yet confirmed with every assistant.
 
 = Images =
 
@@ -206,7 +212,7 @@ The key is a long random code stored in your WordPress database and shown only t
 
 = Is it dangerous to let AI edit my site? Is there an approval step? =
 
-Every save is checked by a fixed set of rules (no AI is involved in the check) and a broken layout is refused. You can ask your assistant for a preview first (a dry run shows what would change and saves nothing), new pages are always drafts, and every save can be undone from the Dashboard. The plugin cannot change your site settings, users or plugins, and cannot add custom code. If you want a stricter rule, turn on Approval mode in Settings ("Require a preview before every save"): your assistant must then preview every edit to a page's content before it can save it. Restoring an earlier version is the undo and needs no preview.
+Every save is checked by a fixed set of rules (no AI is involved in the check) and a broken layout is refused. You can ask your assistant for a preview first (a dry run shows what would change and saves nothing), new pages are always drafts, and every save can be undone from the Dashboard. The plugin cannot change your site settings, users or plugins, and cannot add custom code. If you want a stricter rule, turn on Approval mode in Settings ("Require a preview before every save"): your assistant must then preview every edit to a page's content before it can save it. Restoring an earlier version is the undo and needs no preview. For the strictest rule, turn on Suggestion mode: your assistant's changes then wait on the Dashboard until you approve them, and nothing is saved before that.
 
 = Why do I need this if Claude can already control a browser? =
 
@@ -263,7 +269,7 @@ Divi has announced its own MCP, which is not released yet, so this plugin has no
 
 = Is this an MCP server for Divi? =
 
-Yes. The plugin adds a Model Context Protocol (MCP) server to your own WordPress site, with 22 tools made for Divi 5 pages and Divi Projects. Any MCP client can use it: Claude, Cursor, Windsurf, VS Code with GitHub Copilot, Gemini CLI and others. ChatGPT connects through a custom connector that signs in with your WordPress login and gets every tool (the older custom GPT Action offers most of them).
+Yes. The plugin adds a Model Context Protocol (MCP) server to your own WordPress site, with 23 tools made for Divi 5 pages and Divi Projects. Any MCP client can use it: Claude, Cursor, Windsurf, VS Code with GitHub Copilot, Gemini CLI and others. ChatGPT connects through a custom connector that signs in with your WordPress login and gets every tool (the older custom GPT Action offers most of them).
 
 = Can I give it a screenshot or a URL and have it copy a page? =
 
@@ -303,6 +309,15 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 3. Features: everything your AI assistant can do on your Divi 5 site.
 
 == Changelog ==
+
+= 4.20.0 =
+* New: Locks. Name a section or block "LOCK: ..." in Divi's Layers panel and no change made through this plugin can alter or remove it. Rename the layer to release it. Changes made in the Divi builder itself are not stopped.
+* New: accessibility advice on every save, check and preview: skipped heading levels, empty headings, buttons and form fields without a label, images without alt text, unreadable colors. Advice only; it never blocks a save and is not a statement of compliance.
+* New: `page_texts`, the 23rd tool. Read a page's words as a table and write new words back without touching the layout, or write them into a new draft (for translation). Only the words change, which is checked before saving. MCP and REST API only.
+* New: Suggestion mode (Settings, off by default). Your assistant's changes wait on the Dashboard with the words that change, a preview and Approve and Reject buttons. An approved change is an ordinary undoable save.
+* New: Your site's look (Settings). A design language made from your own pages' colors, fonts, button corners and spacing, checked for readable text against every section pattern, used only when you press the button.
+* New: the `page-texts` ability (WordPress 6.9 and later), and the style guide now tells assistants that a LOCK layer is yours.
+* Changed: 23 tools instead of 22 (`page_texts`).
 
 = 4.19.1 =
 * Fixed: a page that already contains a Divi module this plugin has not verified (a WooCommerce page module, Contact Form 7, Gravity Forms, a module added by another plugin) can now be edited. Before, any save was refused as soon as such a module was on the page, even when your assistant did not touch it. Now the module is kept exactly as it is, and only a new, changed or copied one is refused. Everything else on the page is checked as before.
@@ -467,6 +482,9 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 4.20.0 =
+Adds locks (name a layer LOCK to protect it), accessibility advice, a page_texts tool that rewrites only a page's words, an optional Suggestion mode, and a look made from your own pages. Not yet confirmed with every assistant. Nothing changes unless you use it.
 
 = 4.19.1 =
 Fixes pages being refused when they contain a Divi module the plugin has not verified (for example a WooCommerce page module). Works with Divi 5.19.1.

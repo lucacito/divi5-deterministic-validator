@@ -245,6 +245,105 @@ if ( $built['ok'] ) {
 SiteDnaStore::delete();
 $check( 10 === count( DesignLanguages::ids() ), 'E. removing the look brings back the ten' );
 
+// ---------------------------------------------------------------- F. The ability and the guide
+$guide = \AiEditorDivi5\WP\StyleGuide::markdown();
+$check( str_contains( $guide, 'starts with LOCK' ) && str_contains( $guide, 'LOCKED_BLOCK_CHANGED' ) && 28982 === strlen( $guide ), 'F. the default guide teaches locks and did not grow (' . strlen( $guide ) . ' bytes)' );
+if ( function_exists( 'wp_get_ability' ) ) {
+    $ab = wp_get_ability( 'jhmg-ai-editor/page-texts' );
+    $check( null !== $ab, 'F. the page-texts ability is registered with WordPress' );
+    if ( null !== $ab ) {
+        $fid  = $make( $prefix . 'ability', $layout( 'Words by ability', false ) );
+        $read = $ab->execute( [ 'action' => 'read', 'page_id' => $fid ] );
+        $check( ! is_wp_error( $read ) && $fid === ( $read['page_id'] ?? 0 ) && 1 === preg_match( '/^[0-9a-f]{16}$/', (string) ( $read['base_hash'] ?? '' ) ) && ( $read['total'] ?? 0 ) >= 1, 'F. reading through the ability returns the words and the page hash' );
+        $before = $content( $fid );
+        $stale  = $ab->execute( [ 'action' => 'write', 'page_id' => $fid, 'texts' => [ (string) ( $read['texts'][0]['id'] ?? 'x' ) => 'Never written' ], 'base_hash' => '0000000000000000' ] );
+        $check( is_wp_error( $stale ) && $content( $fid ) === $before, 'F. a stale hash through the ability is refused and nothing is written' );
+        $wrote = $ab->execute( [ 'action' => 'write', 'page_id' => $fid, 'texts' => [ (string) $read['texts'][0]['id'] => 'Rewritten by the ability' ], 'base_hash' => (string) $read['base_hash'] ] );
+        $check( ! is_wp_error( $wrote ) && true === ( $wrote['saved'] ?? false ) && str_contains( $content( $fid ), 'Rewritten by the ability' ), 'F. a real write through the ability changes the words' );
+        $hist = $mcp( 'list_page_history', [ 'page_id' => $fid ] );
+        $check( ( $hist['result']['count'] ?? 0 ) >= 1, 'F. and it is in the undo history' );
+        wp_set_current_user( 0 );
+        $anon = $ab->execute( [ 'action' => 'read', 'page_id' => $fid ] );
+        wp_set_current_user( 1 );
+        $check( is_wp_error( $anon ), 'F. a signed-out caller is refused by the ability' );
+    }
+} else {
+    WP_CLI::log( 'SKIP  F. this WordPress has no Abilities API' );
+}
+
+// ---------------------------------------------------------------- G. Suggestion mode for the Pro add-on's tools
+if ( class_exists( \AiEditorDivi5\Pro\ToolRegistry::class ) && class_exists( \AiEditorDivi5\Pro\SuggestionGate::class ) ) {
+    $registry = new \AiEditorDivi5\Pro\ToolRegistry( \AiEditorDivi5\Pro\Tools::all(), static fn (): bool => true );
+    $call     = static function ( string $name, array $args ) use ( $registry ): array {
+        $res = $registry->claim( null, $name, $args, 1 );
+        if ( ! $res instanceof WP_REST_Response ) {
+            return [ 'error' => [ 'message' => 'not claimed' ], 'result' => null ];
+        }
+        $data = (array) $res->get_data();
+        if ( isset( $data['error'] ) ) {
+            return [ 'error' => $data['error'], 'result' => null ];
+        }
+
+        return [ 'error' => null, 'result' => (array) json_decode( (string) ( $data['result']['content'][0]['text'] ?? '' ), true ) ];
+    };
+    global $wpdb;
+    $batches  = static fn (): int => (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . \AiEditorDivi5\Pro\Batch\BatchTable::name() ); // phpcs:ignore
+    $needle   = 'AIEDTR-OLD-' . $token;
+    $ga       = $make( $prefix . 'pro a', $layout( 'Hello ' . $needle, false ), 'publish' );
+    $gb       = $make( $prefix . 'pro b', $layout( 'Also ' . $needle, false ), 'draft' );
+    $origA    = $content( $ga );
+    $origB    = $content( $gb );
+    $find     = [ 'find' => $needle, 'replace' => 'AIEDTR-NEW-' . $token ];
+
+    // The real header, restored byte for byte if anything here ever changes it.
+    $tl      = $call( 'list_theme_layouts', [] );
+    $hid     = (int) ( $tl['result']['templates'][0]['header']['layout_id'] ?? 0 );
+    $hOrig   = $hid > 0 ? (string) get_post_field( 'post_content', $hid ) : '';
+    register_shutdown_function( static function () use ( $hid, $hOrig ): void {
+        global $wpdb;
+        if ( $hid > 0 && (string) get_post_field( 'post_content', $hid ) !== $hOrig ) {
+            $wpdb->update( $wpdb->posts, [ 'post_content' => $hOrig ], [ 'ID' => $hid ] ); // phpcs:ignore
+            clean_post_cache( $hid );
+        }
+    } );
+
+    update_option( SuggestionMode::OPTION, '1', false );
+    $b0   = $batches();
+    $prev = $call( 'find_replace_site', $find + [ 'dry_run' => true ] );
+    $run  = $call( 'find_replace_site', $find + [ 'token' => (string) ( $prev['result']['token'] ?? '' ) ] );
+    $res  = (array) ( $run['result'] ?? [] );
+    $held = [];
+    foreach ( (array) ( $res['skipped'] ?? [] ) as $row ) {
+        if ( 'held_for_approval' === ( $row['reason'] ?? '' ) ) {
+            $held[ (int) $row['id'] ] = (int) ( $row['suggestion_id'] ?? 0 );
+        }
+    }
+    $check( null === $run['error'] && false === ( $res['changed'] ?? null ) && isset( $held[ $ga ], $held[ $gb ] ) && ( $res['suggestion_mode']['held'] ?? 0 ) >= 2, 'G. find_replace_site with Suggestion mode on holds both pages (' . wp_json_encode( $res['suggestion_mode'] ?? null ) . ')' );
+    $check( $content( $ga ) === $origA && $content( $gb ) === $origB, 'G. neither page changed' );
+    $check( $batches() === $b0, 'G. no batch was recorded for a run that wrote nothing' );
+    $row = isset( $held[ $ga ] ) ? SuggestionStore::get( $held[ $ga ] ) : null;
+    $check( null !== $row && 'pending' === $row['status'] && 'find_replace_site' === $row['tool'], 'G. the suggestion is waiting and names the tool' );
+    $ok = isset( $held[ $ga ] ) ? SuggestionService::approve( $held[ $ga ] ) : [ 'code' => 'none' ];
+    $check( 'OK' === $ok['code'] && str_contains( $content( $ga ), 'AIEDTR-NEW-' . $token ) && ! str_contains( $content( $ga ), $needle ) && $content( $gb ) === $origB, 'G. approving one saves exactly that page' );
+    $h = $mcp( 'list_page_history', [ 'page_id' => $ga ] );
+    $check( ( $h['result']['count'] ?? 0 ) >= 1, 'G. and the approved change is undoable' );
+
+    if ( $hid > 0 && '' !== $hOrig ) {
+        $changed = preg_replace( '/"builderVersion":"[^"]*"/', '"builderVersion":"' . ( str_contains( $hOrig, '"builderVersion":"5.8.0"' ) ? '5.19.1' : '5.8.0' ) . '"', $hOrig, 1 );
+        $upd     = $call( 'update_theme_layout', [ 'layout_id' => $hid, 'content' => (string) $changed ] );
+        $check( null !== $upd['error'] && false !== stripos( (string) $upd['error']['message'], 'Suggestion mode is on' ) && (string) get_post_field( 'post_content', $hid ) === $hOrig, 'G. a header edit is refused while the mode is on and the real header is untouched' );
+        $dry = $call( 'update_theme_layout', [ 'layout_id' => $hid, 'content' => (string) $changed, 'dry_run' => true ] );
+        $check( null === $dry['error'] && true === ( $dry['result']['dry_run'] ?? null ), 'G. a header preview still works' );
+    } else {
+        WP_CLI::log( 'SKIP  G. this site has no live header to test the refusal on' );
+    }
+    update_option( SuggestionMode::OPTION, '0', false );
+    $off = $call( 'find_replace_site', [ 'find' => 'AIEDTR-NEW-' . $token, 'replace' => 'AIEDTR-BACK-' . $token, 'dry_run' => true ] );
+    $check( null === $off['error'] && ( $off['result']['matched'] ?? 0 ) >= 1, 'G. with the mode off the tool previews and works as before' );
+} else {
+    WP_CLI::log( 'SKIP  G. the Pro add-on is not active on this site' );
+}
+
 WP_CLI::log( '' );
 if ( [] !== $failures ) {
     WP_CLI::error( count( $failures ) . ' FAILED: ' . implode( ' | ', $failures ) );

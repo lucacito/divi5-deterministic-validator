@@ -13,13 +13,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 return [
-    'version' => '0.15',
-    'title'   => __( 'What\'s new in Pro 0.15', 'jhmg-ai-editor-for-divi-5-pro' ),
+    'version' => '0.16',
+    'title'   => __( 'What\'s new in Pro 0.16', 'jhmg-ai-editor-for-divi-5-pro' ),
     'bullets' => [
-        __( 'lab_restyle: rebuild pages made in Lab in another design language or style kit, previewed and undoable.', 'jhmg-ai-editor-for-divi-5-pro' ),
-        __( 'It skips pages you edited since and publishes nothing; published pages only when you ask.', 'jhmg-ai-editor-for-divi-5-pro' ),
-        __( 'build_site accepts a Lab brief, so a whole multi-page site shares one look.', 'jhmg-ai-editor-for-divi-5-pro' ),
-        __( 'The pages of such a site show up in the Lab screen. Needs the free plugin 4.19.0. New: not yet confirmed with every assistant.', 'jhmg-ai-editor-for-divi-5-pro' ),
+        __( 'Suggestion mode now covers find_replace_site and switch_design: each page\'s change waits for your approval.', 'jhmg-ai-editor-for-divi-5-pro' ),
+        __( 'Header, footer and body edits and lab_restyle are refused while the mode is on; nothing is saved unapproved.', 'jhmg-ai-editor-for-divi-5-pro' ),
+        __( 'Needs the free plugin 4.20.0; with an older one nothing is held and the tools work as before.', 'jhmg-ai-editor-for-divi-5-pro' ),
+        __( 'New: not yet confirmed with every assistant.', 'jhmg-ai-editor-for-divi-5-pro' ),
     ],
     'link'    => [
         'label' => __( 'Read the full list of changes', 'jhmg-ai-editor-for-divi-5-pro' ),

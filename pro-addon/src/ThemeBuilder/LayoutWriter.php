@@ -6,6 +6,7 @@ namespace AiEditorDivi5\Pro\ThemeBuilder;
 
 use AiEditorDivi5\Pro\Batch\BatchLog;
 use AiEditorDivi5\Pro\Kinds\ThemeLayoutKind;
+use AiEditorDivi5\Pro\SuggestionGate;
 use AiEditorDivi5\WP\DryRun;
 use AiEditorDivi5\WP\HistoryService;
 use AiEditorDivi5\WP\LayoutGate;
@@ -70,6 +71,11 @@ final class LayoutWriter
         $verdict = LayoutGate::check( $new, $stored );
         if ( ! $verdict->isValid() ) {
             throw new \InvalidArgumentException( self::refusal( $verdict->violations() ) );
+        }
+
+        // Suggestion mode: a header, footer or body is not a page, so the owner's approval screen cannot hold it. Refused, not saved.
+        if ( SuggestionGate::active() ) {
+            throw new \InvalidArgumentException( SuggestionGate::layoutRefusal() );
         }
 
         $write  = $this->write ?? static fn ( int $id, string $content, string $t ): array => HistoryService::write( $id, $content, $t );

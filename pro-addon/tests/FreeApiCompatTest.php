@@ -32,6 +32,9 @@ class FreeApiCompatTest extends TestCase
             [ $w . 'DryRun', 'preview', [ 'before' => 'string', 'after' => 'string' ], 'array' ],
             [ $w . 'StyleReferences', 'attach', [ 'payload' => 'array', 'content' => 'string' ], 'array' ],
             [ $w . 'StyleReferences', 'advise', [ 'content' => 'string', 'known' => 'array' ], '?array' ],
+            // Suggestion mode: SuggestionGate holds a page's change instead of saving it (absent on an older free plugin: then the mode is off).
+            [ $w . 'SuggestionMode', 'enabled', [], 'bool' ],
+            [ $w . 'SuggestionMode', 'hold', [ 'pageId' => 'int', 'before' => 'string', 'after' => 'string', 'tool' => 'string', 'newTitle' => '?string' ], '?array' ],
             [ $w . 'GlobalStyles', 'knownIds', [], 'array' ],
             [ $w . 'StyleReferences', 'knownIds', [], 'array' ],
             [ $w . 'FieldTarget', 'resolve', [ 'id' => 'int' ], 'array' ],

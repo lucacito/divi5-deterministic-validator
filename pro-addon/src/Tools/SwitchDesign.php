@@ -15,6 +15,7 @@ use AiEditorDivi5\Pro\Design\MarkerSpace;
 use AiEditorDivi5\Pro\Design\SwitchResult;
 use AiEditorDivi5\Pro\Kinds\PostContentKind;
 use AiEditorDivi5\Pro\ProTool;
+use AiEditorDivi5\Pro\SuggestionGate;
 use AiEditorDivi5\Pro\Site\PreviewToken;
 use AiEditorDivi5\WP\DesignLanguages;
 use AiEditorDivi5\WP\EditTarget;
@@ -437,6 +438,8 @@ final class SwitchDesign implements ProTool
         $done    = [];
         $skipped = [];
         $targets = [];
+        $held    = 0;
+        $refused = 0;
         foreach ( $plan as $p ) {
             if ( ! isset( $p['new'] ) ) {
                 $skipped[] = self::row( $p );
@@ -451,6 +454,13 @@ final class SwitchDesign implements ProTool
                 $skipped[] = $base + [ 'reason' => 'changed_since_preview' ];
                 continue;
             }
+            // Suggestion mode: the page's change is held for the owner to approve instead of saved.
+            $hold = SuggestionGate::hold( (int) $p['id'], self::NAME, (string) $p['new'] );
+            if ( null !== $hold ) {
+                $skipped[] = $base + $hold;
+                SuggestionGate::REASON_HELD === $hold['reason'] ? ++$held : ++$refused;
+                continue;
+            }
             $result = $write( $p['id'], $p['new'], self::NAME );
             if ( empty( $result['ok'] ) ) {
                 $skipped[] = $base + [ 'reason' => 'save_failed' ];
@@ -462,13 +472,14 @@ final class SwitchDesign implements ProTool
             $done[]   = $base + [ 'from' => $p['from'], 'to' => $p['to'] ];
             $targets[ $p['to']['language'] . ' + ' . $p['to']['kit'] ] = true;
         }
+        $mode = $held + $refused > 0 ? [ 'suggestion_mode' => [ 'held' => $held, 'refused' => $refused ] ] : [];
         if ( [] === $items ) {
-            return [ 'changed' => false, 'dry_run' => false, 'switched' => 0, 'pages' => [], 'skipped' => $skipped, 'message' => 'Nothing was saved.' ];
+            return [ 'changed' => false, 'dry_run' => false, 'switched' => 0, 'pages' => [], 'skipped' => $skipped, 'message' => [] === $mode ? 'Nothing was saved.' : SuggestionGate::message( $held, $refused ) ] + $mode;
         }
         $to    = 1 === count( $targets ) ? (string) array_key_first( $targets ) : 'their new designs';
         $batch = $this->log->record( self::NAME, 'Switched ' . count( $items ) . ' page(s) to ' . $to, $items );
 
-        return BatchLog::attach( [ 'changed' => true, 'dry_run' => false, 'switched' => count( $items ), 'pages' => $done, 'skipped' => $skipped ], $batch );
+        return BatchLog::attach( [ 'changed' => true, 'dry_run' => false, 'switched' => count( $items ), 'pages' => $done, 'skipped' => $skipped ] + $mode + ( [] === $mode ? [] : [ 'message' => SuggestionGate::message( $held, $refused ) ] ), $batch );
     }
 
     /**

@@ -3,7 +3,7 @@ Contributors:      lucaslopvet
 Requires at least: 6.0
 Tested up to:      7.1
 Requires PHP:      8.1
-Stable tag:        0.15.0
+Stable tag:        0.16.0
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -64,6 +64,11 @@ If the service cannot be reached, the Pro tools you already unlocked keep workin
 Deleting the plugin removes its own data (licence state, batch history, saved code proposals). It does not undo your site's front page, menu, CSS, page statuses, header or footer content or Theme Builder templates: undo those first if you want them back.
 
 == Changelog ==
+
+= 0.16.0 =
+* New: Suggestion mode (the free plugin's optional switch that holds changes for the site owner to approve; needs the free plugin 4.20.0) now covers `find_replace_site` and `switch_design`. With it on, each page's change is checked and then waits on the free plugin's Dashboard to be approved; an approved change is an ordinary undoable save, and nothing is written for a page that is only held.
+* Changed: while Suggestion mode is on, a header, footer or body edit and `lab_restyle` are refused instead of saved, because a held suggestion cannot carry them. Previews still work. Turn the mode off for that change.
+* With an older free plugin there is nothing to hold, so these tools behave exactly as before. Not yet confirmed with a real assistant.
 
 = 0.15.0 =
 * New: `lab_restyle` rebuilds pages that Lab (the free plugin's Lab tab) built in another design language or style kit, from their stored briefs. It is previewed first, undoable, and skips pages you edited since; published pages only with `include_published`. MCP and REST only.

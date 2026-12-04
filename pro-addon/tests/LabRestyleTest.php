@@ -398,6 +398,39 @@ final class LabRestyleTest extends TestCase
         return [ $this->layoutContent( 21 ), $this->briefRow( $briefId ), $GLOBALS['__wp_update_calls'], count( $this->repo->rows ) ];
     }
 
+    public function testSuggestionModeRefusesARestyleBecauseAHeldChangeCannotCarryTheBrief(): void
+    {
+        $GLOBALS['wpdb']->createSuggestionTable();
+        $GLOBALS['__wp_options'][ \AiEditorDivi5\WP\SuggestionTable::DB_VERSION_OPTION ] = \AiEditorDivi5\WP\SuggestionTable::DB_VERSION;
+        $briefId = $this->labPage( 21, 'draft', $this->labBrief( 'editorial' ) );
+        $page    = $this->layoutContent( 21 );
+        $brief   = $this->briefRow( $briefId );
+        \AiEditorDivi5\WP\SuggestionMode::set( true );
+
+        $r = $this->applyRun( [ 'page_id' => 21, 'to_language' => 'luxe' ] );
+
+        $this->assertFalse( $r['changed'] );
+        $this->assertSame( 0, $r['restyled'] );
+        $this->assertSame( [ 'held' => 0, 'refused' => 1 ], $r['suggestion_mode'] );
+        $this->assertStringContainsString( 'Suggestion mode is on', $r['message'] );
+        $this->assertSame( \AiEditorDivi5\Pro\SuggestionGate::REASON_UNSUPPORTED, $r['skipped'][0]['reason'] );
+        $this->assertSame( $page, $this->layoutContent( 21 ), 'the page was not touched' );
+        $this->assertSame( $brief, $this->briefRow( $briefId ), 'the brief was not touched' );
+        $this->assertSame( [], $this->repo->rows, 'no batch was recorded' );
+        $this->assertSame( 0, \AiEditorDivi5\WP\SuggestionStore::pendingCount(), 'and nothing was queued either' );
+    }
+
+    public function testAPreviewStillWorksWithSuggestionModeOn(): void
+    {
+        $GLOBALS['wpdb']->createSuggestionTable();
+        $GLOBALS['__wp_options'][ \AiEditorDivi5\WP\SuggestionTable::DB_VERSION_OPTION ] = \AiEditorDivi5\WP\SuggestionTable::DB_VERSION;
+        $this->labPage( 21, 'draft', $this->labBrief( 'editorial' ) );
+        \AiEditorDivi5\WP\SuggestionMode::set( true );
+        $p = $this->tool->run( [ 'page_id' => 21, 'to_language' => 'luxe', 'dry_run' => true ] );
+        $this->assertTrue( $p['dry_run'] );
+        $this->assertIsString( $p['token'] );
+    }
+
     public function testARealRunSavesTheDirectCompileAndUpdatesTheBrief(): void
     {
         $briefId = $this->labPage( 21, 'draft', $this->labBrief( 'editorial' ) );
