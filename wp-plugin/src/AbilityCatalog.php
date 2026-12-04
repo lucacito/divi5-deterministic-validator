@@ -11,7 +11,7 @@ require_once __DIR__ . '/ToolCatalog.php';
 /**
  * The abilities this plugin offers to other tools through the WordPress Abilities API (WordPress 6.9 and later), as plain data.
  *
- * Fourteen of them are the plugin's own MCP tools under a kebab-case name (the input schema is the tool's own, read from
+ * Fifteen of them are the plugin's own MCP tools under a kebab-case name (the input schema is the tool's own, read from
  * ToolCatalog, so the two cannot drift). Three are new and have no MCP tool: get-design-languages, get-variety-advice and
  * check-design. Nothing here registers anything; Abilities does that, and only where the API exists.
  *
@@ -82,6 +82,8 @@ final class AbilityCatalog
                 'Call to replace a page\'s layout, or to rename it. The layout is checked by the deterministic validator and an invalid one is refused with exact reasons, so you can fix it and retry. The previous version is kept for undo. Use dry_run to preview.' ),
             self::mapped( 'edit-page-content', 'edit_page_content', 'Find and replace text in a page layout', self::WRITE,
                 'Call for a small, surgical text change on a page: it replaces an exact string and leaves everything else untouched. The result is validated and the previous version is kept for undo. Use dry_run to preview.' ),
+            self::mapped( 'page-texts', 'page_texts', 'Read or rewrite the words of a page', self::WRITE,
+                'Call to read a page\'s words as a small table of ids and texts, or to write new words back (translating, proofreading, tone) without touching layout, links or pictures. A write is all or nothing, guarded by the page hash, validated and kept for undo. Use dry_run to preview.' ),
             self::mapped( 'create-page', 'create_page', 'Create a draft page from a Divi 5 layout', self::WRITE,
                 'Call to create a new page from a validated Divi 5 layout. The page is always a draft for the site owner to review. You can also create pages with Divi\'s own tools; this one guarantees the validator ran.' ),
             self::mapped( 'list-page-history', 'list_page_history', 'List a page\'s saved versions', self::READ,

@@ -140,7 +140,7 @@ class AbilitiesTest extends TestCase
     public function testAnAbilityThatNamesAPageNeedsEditPostOnThatPage(): void
     {
         $GLOBALS['__wp_caps'] = [ 'edit_pages' => true, 'edit_post' => true, 'edit_post:5' => false ];
-        foreach ( [ 'get-page-layout', 'update-page-layout', 'edit-page-content', 'list-page-history', 'get-page-history-entry', 'restore-page-version', 'check-design', 'get-variety-advice' ] as $name ) {
+        foreach ( [ 'get-page-layout', 'update-page-layout', 'edit-page-content', 'page-texts', 'list-page-history', 'get-page-history-entry', 'restore-page-version', 'check-design', 'get-variety-advice' ] as $name ) {
             $this->assertFalse( Abilities::permit( $this->def( $name ), [ 'page_id' => 5 ] ), $name );
             $this->assertFalse( Abilities::permit( $this->def( $name ), [ 'page_id' => '5' ] ), $name . ' with the id as a string' );
         }
@@ -204,6 +204,26 @@ class AbilitiesTest extends TestCase
         $r = Abilities::run( $this->def( 'update-page-layout' ), [ 'page_id' => 5, 'post_content' => self::NEW_VALID ] );
         $this->assertInstanceOf( \WP_Error::class, $r, 'the ability layer is not the only gate' );
         $this->assertSame( self::ORIGINAL, $GLOBALS['__wp_posts'][5]->post_content );
+    }
+
+    public function testPageTextsThroughAnAbilityReadsAndStillHonoursEditPost(): void
+    {
+        $r = Abilities::run( $this->def( 'page-texts' ), [ 'action' => 'read', 'page_id' => 5 ] );
+        $this->assertIsArray( $r );
+        $this->assertSame( 5, $r['page_id'] );
+        $this->assertMatchesRegularExpression( '/^[0-9a-f]{16}$/', $r['base_hash'] );
+
+        $GLOBALS['__wp_caps'] = [ 'edit_pages' => true, 'edit_post' => true, 'edit_post:5' => false ];
+        $denied = Abilities::run( $this->def( 'page-texts' ), [ 'action' => 'read', 'page_id' => 5 ] );
+        $this->assertInstanceOf( \WP_Error::class, $denied, 'the tool re-checks edit_post behind the ability' );
+    }
+
+    public function testPageTextsThroughAnAbilityRefusesAStaleHashAndWritesNothing(): void
+    {
+        $r = Abilities::run( $this->def( 'page-texts' ), [ 'action' => 'write', 'page_id' => 5, 'texts' => [ 'x' => 'y' ], 'base_hash' => '0000000000000000' ] );
+        $this->assertInstanceOf( \WP_Error::class, $r );
+        $this->assertSame( self::ORIGINAL, $GLOBALS['__wp_posts'][5]->post_content );
+        $this->assertSame( 0, $GLOBALS['__wp_update_calls'] );
     }
 
     public function testAMissingPageIsAnErrorNotACrash(): void

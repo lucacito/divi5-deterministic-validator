@@ -19,10 +19,10 @@ class AbilityCatalogTest extends TestCase
     /** Namespaces that belong to someone else: Divi (Elegant Themes), WordPress core and the official MCP adapter. */
     private const RESERVED = [ 'divi', 'divi-ai', 'divi-mcp', 'et', 'et-builder', 'elegant-themes', 'elegantthemes', 'core', 'wp', 'mcp-adapter' ];
 
-    public function testThereAreSeventeenAbilitiesInOneCategory(): void
+    public function testThereAreEighteenAbilitiesInOneCategory(): void
     {
         $names = array_column( AbilityCatalog::all(), 'name' );
-        $this->assertCount( 17, $names );
+        $this->assertCount( 18, $names );
         $this->assertSame( $names, array_values( array_unique( $names ) ), 'names are unique' );
         $this->assertSame( 'jhmg-ai-editor', AbilityCatalog::CATEGORY );
         $this->assertMatchesRegularExpression( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', AbilityCatalog::CATEGORY, 'a category slug has no slash' );
@@ -34,7 +34,7 @@ class AbilityCatalogTest extends TestCase
         foreach ( [
             'get-style-guide', 'get-landing-guide', 'get-site-guide', 'get-image-guide', 'get-section-recipes', 'get-design-languages',
             'get-variety-advice', 'validate-layout', 'check-design', 'list-page-history', 'get-page-history-entry', 'restore-page-version',
-            'update-page-layout', 'edit-page-content', 'create-page', 'list-divi-pages', 'get-page-layout',
+            'update-page-layout', 'edit-page-content', 'create-page', 'list-divi-pages', 'get-page-layout', 'page-texts',
         ] as $required ) {
             $this->assertContains( $required, $names );
         }
@@ -86,7 +86,7 @@ class AbilityCatalogTest extends TestCase
             $this->assertSame( array_keys( $props ), array_keys( (array) $def['input']['properties'] ), $def['name'] . ' takes the arguments of ' . $def['tool'] );
             $this->assertSame( $tool['inputSchema']['required'] ?? [], $def['input']['required'] ?? [], $def['name'] . ' requires what the tool requires' );
         }
-        $this->assertSame( 13, $mapped, '13 abilities run an MCP tool as it is (get-section-recipes has its own handler for two extra filters)' );
+        $this->assertSame( 14, $mapped, '14 abilities run an MCP tool as it is (get-section-recipes has its own handler for two extra filters)' );
     }
 
     public function testInputSchemasAreObjectsWithADefaultWhenNothingIsRequired(): void
@@ -105,7 +105,7 @@ class AbilityCatalogTest extends TestCase
 
     public function testReadOnlyAbilitiesAreAnnotatedAndWritersAreNot(): void
     {
-        $writers = [ 'update-page-layout', 'edit-page-content', 'create-page', 'restore-page-version' ];
+        $writers = [ 'update-page-layout', 'edit-page-content', 'create-page', 'restore-page-version', 'page-texts' ];
         foreach ( AbilityCatalog::all() as $def ) {
             $isWriter = in_array( $def['name'], $writers, true );
             $this->assertSame( ! $isWriter, $def['annotations']['readonly'], $def['name'] );
@@ -115,7 +115,7 @@ class AbilityCatalogTest extends TestCase
 
     public function testAbilitiesThatNameAPageDeclareWhichArgumentHoldsIt(): void
     {
-        foreach ( [ 'get-page-layout', 'update-page-layout', 'edit-page-content', 'list-page-history', 'get-page-history-entry', 'restore-page-version', 'check-design', 'get-variety-advice' ] as $name ) {
+        foreach ( [ 'get-page-layout', 'update-page-layout', 'edit-page-content', 'page-texts', 'list-page-history', 'get-page-history-entry', 'restore-page-version', 'check-design', 'get-variety-advice' ] as $name ) {
             $this->assertSame( 'page_id', AbilityCatalog::get( $name )['page_arg'], $name );
         }
         foreach ( [ 'get-style-guide', 'create-page', 'get-design-languages', 'list-divi-pages' ] as $name ) {
