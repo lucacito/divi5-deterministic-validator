@@ -14,6 +14,7 @@ use AiEditorDivi5\Pro\Tools\FindReplaceSite;
 use AiEditorDivi5\Pro\Tools\LabRestyle;
 use AiEditorDivi5\Pro\Tools\ListBatches;
 use AiEditorDivi5\Pro\Tools\ListThemeLayouts;
+use AiEditorDivi5\Pro\Tools\ManageComponent;
 use AiEditorDivi5\Pro\Tools\ManageMegaMenu;
 use AiEditorDivi5\Pro\Tools\ManageGlobalColors;
 use AiEditorDivi5\Pro\Tools\ManageGlobalPresets;
@@ -67,6 +68,7 @@ final class Tools
             new SwitchDesign( $log ),
             new ManageMegaMenu( new \AiEditorDivi5\Pro\MegaMenu\MegaMenuService( new \AiEditorDivi5\Pro\ThemeBuilder\LayoutWriter( $log ) ) ),
             new LabRestyle( $log ),
+            new ManageComponent( $log ),
         ];
     }
 }

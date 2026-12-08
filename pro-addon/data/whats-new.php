@@ -13,12 +13,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 return [
-    'version' => '0.16',
-    'title'   => __( 'What\'s new in Pro 0.16', 'jhmg-ai-editor-for-divi-5-pro' ),
+    'version' => '0.17',
+    'title'   => __( 'What\'s new in Pro 0.17', 'jhmg-ai-editor-for-divi-5-pro' ),
     'bullets' => [
-        __( 'Suggestion mode now covers find_replace_site and switch_design: each page\'s change waits for your approval.', 'jhmg-ai-editor-for-divi-5-pro' ),
-        __( 'Header, footer and body edits and lab_restyle are refused while the mode is on; nothing is saved unapproved.', 'jhmg-ai-editor-for-divi-5-pro' ),
-        __( 'Needs the free plugin 4.20.0; with an older one nothing is held and the tools work as before.', 'jhmg-ai-editor-for-divi-5-pro' ),
+        __( 'Your assistant can now restyle or rewrite a Divi Component, once for every page that uses it.', 'jhmg-ai-editor-for-divi-5-pro' ),
+        __( 'You see the list of pages first, and every change can be undone under Recent Pro changes.', 'jhmg-ai-editor-for-divi-5-pro' ),
+        __( 'It changes existing components only: creating and detaching stay in the Divi builder.', 'jhmg-ai-editor-for-divi-5-pro' ),
         __( 'New: not yet confirmed with every assistant.', 'jhmg-ai-editor-for-divi-5-pro' ),
     ],
     'link'    => [

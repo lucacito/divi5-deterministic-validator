@@ -124,7 +124,7 @@ class ExpiryKeepsAllToolsTest extends TestCase
     private function assertKeepsAllTools(): void
     {
         $names = self::allToolNames();
-        $this->assertCount( 24, $names ); // 23 + lab_restyle
+        $this->assertCount( 25, $names ); // 24 + manage_component
         $listed = $this->advertised( [] );
         sort( $listed );
         $sorted = $names;

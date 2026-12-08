@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AiEditorDivi5\Pro\Batch;
 
+use AiEditorDivi5\Pro\Kinds\ComponentContentKind;
 use AiEditorDivi5\Pro\Kinds\CssKind;
 use AiEditorDivi5\Pro\Kinds\FrontPageKind;
 use AiEditorDivi5\Pro\Kinds\GlobalColorKind;
@@ -58,6 +59,7 @@ final class Batches
             new ProductTrashedKind(),
             new ProductFieldsKind(),
             new LabBriefKind(),
+            new ComponentContentKind(),
         ];
         $out = [];
         foreach ( $kinds as $kind ) {

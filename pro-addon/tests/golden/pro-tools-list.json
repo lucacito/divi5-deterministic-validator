@@ -1233,5 +1233,56 @@
             }
         },
         "capability": "edit_pages"
+    },
+    {
+        "name": "manage_component",
+        "description": "Restyle or rewrite a Divi Component (global module), once for every page using it; a page edit cannot, and this replaces any advice to use the builder. get it, then update or edit with dry_run=true, show the user used_on, then repeat with preview_token. Undoable.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "get",
+                        "update",
+                        "edit"
+                    ],
+                    "description": "get: content, Slots, where it appears. update: replace the content. edit: find and replace inside it"
+                },
+                "component_id": {
+                    "type": "integer",
+                    "description": "A component id from get_site_structure (include=components), or a page block's globalModule"
+                },
+                "content": {
+                    "type": "string",
+                    "description": "update: the whole component. Keep the root block, every Slot and its slotId, and the syncNodeId and localAttrsMap of existing blocks"
+                },
+                "find": {
+                    "type": "string",
+                    "description": "edit: exact text to find (must match one place, unless expect_count says otherwise)"
+                },
+                "replace": {
+                    "type": "string",
+                    "description": "edit: text to put in its place (may be empty)"
+                },
+                "expect_count": {
+                    "type": "integer",
+                    "description": "edit: replace all of exactly this many matches"
+                },
+                "dry_run": {
+                    "type": "boolean",
+                    "description": "Preview: the diff, the checks, where it appears, and the preview_token"
+                },
+                "preview_token": {
+                    "type": "string",
+                    "description": "Required to save: the token of a preview of this same change"
+                }
+            },
+            "required": [
+                "action",
+                "component_id"
+            ]
+        },
+        "capability": "edit_others_pages"
     }
 ]

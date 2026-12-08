@@ -39,7 +39,7 @@ class ProGoldenTest extends TestCase
     public function testTheProToolDefinitionsArePinned(): void
     {
         $defs = array_map( static fn ( $t ) => $t->definition() + [ 'capability' => $t->capability() ], Tools::all() );
-        $this->assertCount( 24, $defs );
+        $this->assertCount( 25, $defs );
         $this->check( 'pro-tools-list.json', $this->json( $defs ) );
     }
 

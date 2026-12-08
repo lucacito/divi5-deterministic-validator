@@ -247,8 +247,8 @@ class DesignInventoryTest extends TestCase
     {
         // 21 Pro tools at Task 0 (check_page_render of 2026-10-25-pro-render-check.md has not merged); Task 8 moved every
         // count by exactly one when switch_design joined (22 tools) and manage_mega_menu made it 23 and lab_restyle 24: the 10 in MCP_REST_ONLY are not in the spec.
-        $this->assertCount( 24, Tools::all() );
-        $this->assertCount( 10, ProOpenApi::MCP_REST_ONLY );
+        $this->assertCount( 25, Tools::all() );
+        $this->assertCount( 11, ProOpenApi::MCP_REST_ONLY );
         $this->assertSame( 524288, PageHistory::MAX_BYTES, 'a snapshot, and so a restorable page, is at most 512 KB' );
     }
 }
