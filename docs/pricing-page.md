@@ -31,7 +31,13 @@ Pick by the number of sites you manage. Every plan has the same Pro tools.
 | Sites | {{sites:personal}} | {{sites:freelancer}} | {{sites:agency}} |
 | Price per year | {{price:personal}} | {{price:freelancer}} | {{price:agency}} |
 
-**Founding offer.** The first {{cap:founding}} buyers get {{percent:founding}}% off any plan. The discounted renewal price is locked for as long as your licence stays active.
+**Founding offer.** The first {{cap:founding}} buyers get {{percent:founding}}% off any plan, Lifetime included. The discounted renewal price is locked for as long as your licence stays active.
+
+<!-- Live page (layoutlab `components/pricing/FoundingPrice.tsx`): while the offer is open each plan card and the Lifetime card show the regular price struck through, the founding price beside it ({{price:<tier>}} minus {{percent:founding}}%, in cents) and a "Founding price, {{percent:founding}}% off" tag. Once the cap is reached, or the Stripe coupon is not set, the strikethrough disappears and the plain price shows. Never show the struck price when the offer is not really applied at checkout. -->
+
+| | Personal | Freelancer | Agency |
+|---|---|---|---|
+| Price per year, founding | ~~{{price:personal}}~~ {{price:personal:founding}} | ~~{{price:freelancer}}~~ {{price:freelancer:founding}} | ~~{{price:agency}}~~ {{price:agency:founding}} |
 
 **Lifetime.** {{tier:lifetime}} ({{sites:agency}}), one payment of {{price:lifetime}}, no renewal. Limited to {{cap:lifetime}} sales, then it is removed. <!-- TODO(owner): confirm what Lifetime includes: updates and support for life, or a fixed period. -->
 
