@@ -96,6 +96,19 @@ function check(ok, label, detail) {
   if (ok) passes++; else fails.push(label);
 }
 const section = (name) => console.log('\n── ' + name);
+/**
+ * The logged PHP messages, one JSON array [type, message, file, line] per line. A line that does not parse is kept as
+ * "ours" (fail closed). `ours` = the file is inside this plugin's folder.
+ */
+function phpMessages(text) {
+  return String(text).split('\n').filter((l) => l.trim() !== '').map((l) => {
+    let e = null;
+    try { e = JSON.parse(l); } catch (x) { /* below */ }
+    if (!Array.isArray(e) || typeof e[2] !== 'string') return { raw: l.slice(0, 200), message: l, ours: true };
+    return { type: e[0], message: String(e[1]), file: e[2], line: e[3], ours: e[2].includes(PLUGIN_DIR) };
+  });
+}
+const ourPhpMessages = (text) => phpMessages(text).filter((m) => m.ours);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** One JSON-RPC tools/call list_divi_pages to the MCP address; returns the HTTP status and the parsed body. */
@@ -126,12 +139,23 @@ async function mcpCall(key) {
 
     // Temporary PHP message logger (WP_DEBUG is off on this site).
     rootWrite(MU_FILE, "<?php\n// Temporary: written by scripts/verify-connect-ui.cjs (run " + TOKEN + ") and removed when it ends.\n"
-      + "set_error_handler( static function ( $no, $str, $file, $line ) { @file_put_contents( '" + MU_LOG + "', json_encode( [ $no, $str, $file, $line ] ) . \"\\n\", FILE_APPEND ); return false; } );\n"
-      + "register_shutdown_function( static function () { $e = error_get_last(); if ( $e && in_array( $e['type'], [ E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR ], true ) ) { @file_put_contents( '" + MU_LOG + "', json_encode( [ $e['type'], $e['message'], $e['file'], $e['line'] ] ) . \"\\n\", FILE_APPEND ); } } );\n"
-      + "if ( isset( $_GET['aied_gate_selftest'] ) && '" + TOKEN + "' === $_GET['aied_gate_selftest'] ) { trigger_error( 'aied gate self-test " + TOKEN + "', E_USER_NOTICE ); }\n");
+      // One logging function for the handler, the shutdown hook and the self-test, so the self-test sees the same encoding.
+      + "$aied_gate_log = static function ( $no, $str, $file, $line ) { @file_put_contents( '" + MU_LOG + "', json_encode( [ $no, $str, $file, $line ], JSON_UNESCAPED_SLASHES ) . \"\\n\", FILE_APPEND ); };\n"
+      + "set_error_handler( static function ( $no, $str, $file, $line ) use ( $aied_gate_log ) { $aied_gate_log( $no, $str, $file, $line ); return false; } );\n"
+      + "register_shutdown_function( static function () use ( $aied_gate_log ) { $e = error_get_last(); if ( $e && in_array( $e['type'], [ E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR ], true ) ) { $aied_gate_log( $e['type'], $e['message'], $e['file'], $e['line'] ); } } );\n"
+      + "if ( isset( $_GET['aied_gate_selftest'] ) && '" + TOKEN + "' === $_GET['aied_gate_selftest'] ) {\n"
+      + "  trigger_error( 'aied gate self-test " + TOKEN + "', E_USER_NOTICE );\n"
+      + "  // Positive control: an entry whose file is inside this plugin, written by the same function as a real notice.\n"
+      + "  $aied_gate_log( E_USER_NOTICE, 'aied gate self-test plugin-path " + TOKEN + "', WP_PLUGIN_DIR . '/jhmg-ai-editor-for-divi-5/src/AdminPage.php', 1 );\n"
+      + "}\n");
     state.mu = true;
     await fetch(SITE + '/?aied_gate_selftest=' + TOKEN);
-    check(rootRead(MU_LOG).includes('aied gate self-test ' + TOKEN), 'setup: the temporary PHP message logger is active in web requests (self-test notice logged)');
+    const selfLog = rootRead(MU_LOG);
+    check(selfLog.includes('aied gate self-test ' + TOKEN), 'setup: the temporary PHP message logger is active in web requests (self-test notice logged)');
+    // The filter used by check 11 must select a notice from this plugin and nothing else.
+    const selfOurs = ourPhpMessages(selfLog);
+    check(selfOurs.length === 1 && selfOurs[0].message === 'aied gate self-test plugin-path ' + TOKEN,
+      'setup: the PHP message filter selects a logged notice from this plugin\'s folder and not one from the mu-plugin', selfOurs);
 
     // Empty log for the run (put back at the end).
     wpEval('AiEditorDivi5\\WP\\UsageTracker::clear();');
@@ -444,8 +468,9 @@ async function mcpCall(key) {
     await page.waitForTimeout(1500);
     check(errors.length === 0, '11: no JavaScript error in the console on any page of the run', errors.slice(0, 5));
     check(htmlProblems.length === 0, '11: no PHP message printed in the Connect or Settings pages', htmlProblems.slice(0, 5));
-    const log = rootRead(MU_LOG).split('\n').filter((l) => l && !l.includes('aied gate self-test'));
-    const ours = log.filter((l) => l.includes(PLUGIN_DIR));
+    const all = phpMessages(rootRead(MU_LOG)).filter((m) => !String(m.message).includes('aied gate self-test'));
+    const ours = all.filter((m) => m.ours);
+    const log = all;
     check(ours.length === 0, '11: no PHP warning, notice or deprecation from this plugin in any request of the run', ours.slice(0, 5));
     if (log.length > ours.length) console.log(`(other code logged ${log.length - ours.length} PHP message(s); not this plugin's)`);
     console.log('Screenshots: ' + SHOTS);
