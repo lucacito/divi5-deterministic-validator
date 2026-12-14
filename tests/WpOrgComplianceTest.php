@@ -62,6 +62,7 @@ class WpOrgComplianceTest extends TestCase
         'divi5lab.com' => 'Author URI, the connection guides and the one Pro add-on card link (links, never fetched)',
         'wordpress.org' => 'the review reminder links to this plugin\'s own reviews page on WordPress.org (a link the user chooses to open, never fetched)',
         'example.com'  => 'reserved documentation domain (RFC 2606) for examples',
+        'youtu.be'     => 'the demo video link in readme.txt (a link the reader chooses to open on WordPress.org, never fetched or embedded by the plugin)',
     ];
 
     /** Hosts allowed even when no file uses them (reserved for documentation). */
@@ -266,6 +267,10 @@ class WpOrgComplianceTest extends TestCase
         foreach ($this->files() as $rel => $src) {
             if (str_ends_with($rel, 'readme.txt')) {
                 continue;
+            }
+            if ($rel === 'changelog.txt') {
+                // The 4.0.0 history line, moved here from readme.txt: it records that licensing code was REMOVED.
+                $src = str_replace('Removed every tool that changed site settings or saved CSS or PHP code, and all licensing code, from this plugin.', '', $src);
             }
             foreach (self::FORBIDDEN_CODE as $needle) {
                 if (stripos($src, $needle) !== false) {

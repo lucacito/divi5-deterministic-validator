@@ -13,6 +13,8 @@ Design guidance, validation and undo for any AI working on Divi 5. Designed to w
 == Description ==
 **Design guidance, validation and undo for any AI working on Divi 5.** Connect Claude, ChatGPT, Cursor, VS Code Copilot, Windsurf or Gemini to your WordPress site, then tell it in your own words what to change on your Divi 5 pages, or to build a new one. A built-in checker tests every change before it is saved, and every change can be undone.
 
+Watch the demo: https://youtu.be/flWjFfPh9B4
+
 The Model Context Protocol (MCP) server runs on your own site. The plugin uses no cloud service and no account, and nothing is sent to us.
 
 = Designed to work alongside Divi's upcoming MCP =
@@ -51,10 +53,6 @@ This plugin does not connect to any external service. Your AI assistant connects
 
 == Frequently Asked Questions ==
 
-= Why an MCP server built only for Divi 5? =
-
-Divi 5 stores a page as strict block data. A general-purpose assistant can save something that looks right in the code and still cannot be opened in the builder. This plugin gives your assistant Divi 5's real rules, proven section patterns and a checker that refuses a broken layout with the exact reason, so the assistant can fix it and save a page that works.
-
 = Rebuild a page from a screenshot or a URL =
 
 1. Give your assistant a screenshot, the address of a page, or the page's HTML.
@@ -68,8 +66,8 @@ What to expect: your assistant, not the plugin, looks at the picture or reads th
 
 1. Connect your own AI assistant (Claude, ChatGPT, Cursor or Copilot) to your site with one key. It is copy and paste, and takes about two minutes.
 2. Tell it what you want in plain English, for example "change the phone number on the Contact page" or "build me a landing page for my dental clinic".
-3. The plugin's built-in guides and proven section patterns steer the AI, so it builds real, good-looking Divi 5 pages instead of guessing. It uses your own Media Library images when it can.
-4. Before anything is saved, a built-in checker tests the page against fixed rules. If something is wrong, the change is refused with the exact reason and the AI fixes it. If it is fine, it is saved, and the previous version is kept so you can undo.
+3. The built-in guides and section patterns steer the AI, using your own Media Library images when it can.
+4. A checker tests the page against fixed rules before it is saved. A broken change is refused with the reason; a good one is saved and can be undone.
 
 = What makes it smart =
 
@@ -79,15 +77,9 @@ What to expect: your assistant, not the plugin, looks at the picture or reads th
 * **Understands Divi 5.15 components.** Pages that use shared components (reusable sections, rows and modules, including ones with Slots) can be read and edited. Your AI can see which components your site has and is told when a change would do nothing because the component owns that part.
 * **Warns before a page is hollowed out.** If a save would remove more than half of a page's text, images or modules, your AI is told and can put it back. Nothing is stopped: a deliberate rewrite is still yours to make.
 * **Small changes stay small.** Changing one phone number replaces just that text. The rest of the page is not rebuilt or touched.
-* **You stay in control.** Name a layer `LOCK` in Divi and no change made through this plugin can touch it. Optional Suggestion mode (Settings) makes your assistant's changes wait for your approval. Every check carries plain accessibility advice. New in 4.20.0.
-* **Preview before saving.** Your AI can ask what a change would do before it saves anything. It gets a list of the blocks and settings that would change, and the checker's verdict. Nothing is saved until it repeats the request for real.
 * **Matches your site.** Your AI can look up your site's own Divi colors and presets and reuse them, and it is told when a page uses one your site does not have. It cannot create or change presets or colors: that stays in Divi's Visual Builder.
 * **Proven building blocks.** 75 ready-made section patterns (heroes, feature grids, testimonials, contact forms and more), each one tested against the checker, plus landing-page guidance on the order of sections, headlines and calls to action.
 * **Consistent looks.** Ten design languages (editorial, glass dark, organic warm, tech mono and more) and 40 style kits set the exact look of buttons, cards, accordions, toggles, contact forms and image corners, so a whole page matches.
-* **Sensible images.** The AI looks in your Media Library first. When nothing there fits, it uses a built-in pack of 44 original images that ships with the plugin.
-* **One-click undo.** The previous version of each page or Divi Project the AI changes is kept (up to the last 10). Restore it from the plugin's Dashboard with one click, or just ask your AI to undo.
-* **Works with the AI assistant you already use.** Claude, ChatGPT, Gemini, Cursor, VS Code Copilot, or any assistant that supports MCP.
-* **Nothing leaves your site through the plugin.** It uses no third-party services. Your AI assistant talks directly to your own site.
 
 = Examples to try =
 
@@ -99,14 +91,16 @@ What to expect: your assistant, not the plugin, looks at the picture or reads th
 
 = What your AI assistant can do (23 tools) =
 
+Tools marked † work over MCP and the REST API, not in the ChatGPT Action.
+
 Read and check:
 
 * `list_divi_pages`: list the pages built with Divi 5 that you can edit (pass post_type project to list Divi Projects).
 * `get_page_layout`: read the current layout of a page or Divi Project. For a big page your assistant can read just an outline (every block with its place, size and the start of its text) or one block, which costs a fraction of reading the whole page.
 * `list_global_styles`: list your site's own Divi colors and presets so the AI can reuse them (read-only).
-* `get_site_structure`: list your site's custom post types, taxonomies, image sizes, Divi 5.15 components (name, kind, Slots, how many pages use each), on request the names and ids of your site's navigation lists and of your most used categories and tags (so a list on a page can name them), and Advanced Custom Fields field groups so pages fit your site (read-only: field names and the keys your posts use, never values here or theme files; available over MCP and the REST API, not in the ChatGPT Action).
-* `get_custom_fields`: read the custom fields of one page or Divi Project you can edit, with their values, so your assistant can write copy that fits and use the right field names (read-only: keys WordPress protects, or that look like passwords, API keys or other secrets, are never shown; available over MCP and the REST API, not in the ChatGPT Action).
-* `list_products`: list and count your WooCommerce products with their prices, stock status and categories (read-only; needs the permission to edit products; available over MCP and the REST API, not in the ChatGPT Action).
+* `get_site_structure` †: read how your site is set up: custom post types, taxonomies, image sizes, Divi 5.15 components, Advanced Custom Fields field groups and, on request, the names and ids of your navigation lists, categories and tags (read-only: field names and keys, never values or theme files).
+* `get_custom_fields` †: read the custom fields of one page or Divi Project you can edit, with their values (read-only: keys WordPress protects, or that look like passwords, API keys or other secrets, are never shown).
+* `list_products` †: list and count your WooCommerce products with their prices, stock status and categories (read-only; needs the permission to edit products).
 * `get_product`: read one WooCommerce product in full, including its variations (read-only; never downloadable files, purchase notes or custom fields).
 * `validate_layout`: check a layout without saving anything.
 
@@ -114,11 +108,10 @@ Edit and create:
 
 * `edit_page_content`: change one piece of text (an email, phone number, price or sentence) without rebuilding the page or Divi Project. Add `dry_run` to preview the change without saving it.
 * `update_page_layout`: save a new layout for a page or Divi Project, after the checker approves it. Add `dry_run` to preview what would change without saving it.
-* `page_texts`: read the words of a page or Divi Project as a short table of ids and texts, and write new words back without touching the layout, for example to translate a page into a new draft, proofread it or change its tone. Only the words change, which is checked before anything is saved; links, pictures and styling stay exactly as they are. A write is all or nothing and can be undone (available over MCP and the REST API, not in the ChatGPT Action).
+* `page_texts` †: read the words of a page or Divi Project as a short table and write new words back, for example to translate a page into a new draft or proofread it. Only the words change, which is checked before saving; a write is all or nothing and can be undone.
 * `create_page`: create a new page. It is always saved as a draft for you to review and publish.
-* `html_to_divi`: turn HTML you already have (a page your assistant or another tool wrote) into a Divi 5 layout: the structure, all the copy, the links and the images, plus the basic colors, fonts and spacing where Divi can show them and the text stays readable. It previews by default and saves a new draft only when asked. Scripts, forms, embeds and site navigation are never converted and are listed in a report (available over MCP and the REST API, not in the ChatGPT Action).
-
-* `lab_build`: lets your assistant use Lab (see "Lab: answer a few questions, see a preview" below). It can read a Lab brief you started and fill in the words, telling it which parts are still empty and never overwriting what you changed meanwhile, or build a whole page from a short brief. It is always saved as a draft, after the checker approves it. New: results with a given assistant have not been confirmed yet (available over MCP and the REST API, not in the ChatGPT Action).
+* `html_to_divi` †: turn HTML you already have into a Divi 5 layout. It previews by default and saves a draft only when asked (see "Can it turn my HTML page into a Divi page?").
+* `lab_build` †: let your assistant fill in a Lab brief you started, or build a page from a short brief. It is always saved as a draft (see "Lab" below).
 
 Undo:
 
@@ -138,13 +131,11 @@ Images:
 
 = Abilities for other AI tools (WordPress 6.9 and later) =
 
-On WordPress 6.9 and later the plugin also registers these abilities in the `jhmg-ai-editor` category, for any assistant or MCP adapter that can call WordPress abilities. They check the same permissions as the tools above (a signed-in user who can edit pages, and edit permission on the page itself) and nothing is public.
+On WordPress 6.9 and later the plugin also registers these abilities (category `jhmg-ai-editor`) for any assistant or MCP adapter that can call them. They check the same permissions as the tools above, and nothing is public.
 
 * Guidance: `get-style-guide`, `get-landing-guide`, `get-site-guide`, `get-image-guide`, `get-section-recipes` (filter by role, layout, mood, density and persuasion stage), `get-design-languages` and `get-variety-advice`.
 * Checks: `validate-layout` and `check-design`.
 * Pages and undo: `list-divi-pages`, `get-page-layout`, `update-page-layout`, `edit-page-content`, `page-texts`, `create-page`, `list-page-history`, `get-page-history-entry` and `restore-page-version`. Every save is still checked first.
-
-On older WordPress versions these abilities are simply not offered; everything else works the same.
 
 = Lab: answer a few questions, see a preview =
 
@@ -153,10 +144,6 @@ New in 4.19.0. The Lab tab in the plugin's admin page builds a page without writ
 = Lock, review and match =
 
 New in 4.20.0. **Locks:** name a section or block `LOCK: pricing` in Divi's Layers panel and no change made through this plugin can alter or remove it; rename the layer to release it. Changes made in the Divi builder itself are not stopped. **Accessibility advice:** every save, check and preview carries plain advice about skipped heading levels, empty headings, buttons and form fields without a label, images without alt text and text that is hard to read. It is advice only, never blocks a save, and is not a statement that a page meets any standard or law. **Suggestion mode** (Settings, off by default): your assistant's changes are checked and then wait on the Dashboard for you to preview, approve or reject; nothing on the page changes until you approve, and an approved change can be undone. **Your site's look** (Settings): the plugin reads up to 30 of your published pages and offers a design language made from your own colors, fonts, button corners and spacing, so new pages match the ones you have. Colors are changed only where they would not be readable, every change is listed, and nothing is used until you press the button. These are new and not yet confirmed with every assistant.
-
-= Images =
-
-The plugin includes a pack of 44 original images (hero backgrounds, card and section images, people placeholders and logo placeholders) made for this plugin and bundled inside it. Your AI uses your own Media Library images first and the built-in pack when nothing fits. Nothing is downloaded from other websites.
 
 = Add-on =
 
@@ -196,7 +183,7 @@ No. The checker refuses any layout that contains custom CSS, a Divi Code module,
 
 = Where do images come from? =
 
-From your own Media Library first. When nothing there fits, the AI uses the built-in image pack that ships inside the plugin. Nothing is downloaded from third-party websites.
+From your own Media Library first. When nothing there fits, the AI uses a built-in pack of 44 original images (hero backgrounds, card and section images, people and logo placeholders) that ships inside the plugin. Nothing is downloaded from third-party websites.
 
 = Is my data sent anywhere? =
 
@@ -259,10 +246,6 @@ The plugin has no AI of its own, so it adds no AI cost. Your own assistant does 
 
 Divi AI is Elegant Themes' own AI inside the Divi builder. This plugin does something different: it lets the AI assistant you already use (Claude, ChatGPT, Gemini, Cursor, Copilot) read and edit your Divi 5 pages from outside the builder, in plain English. Every change is checked before it is saved and can be undone.
 
-= How is it different from other AI plugins for WordPress? =
-
-It is built for one job: editing Divi 5 layouts safely on a live site. It knows the Divi 5 page format, refuses any layout that is broken before it is saved, offers a preview of every change, makes new pages drafts, and keeps an undo history. It does not run code on your site and does not change your site settings.
-
 = Do I need this if I use Divi's MCP? =
 
 Divi has announced its own MCP, which is not released yet, so this plugin has not been tested against it. A builder builds pages. This plugin is designed to add what a builder does not: ten design languages and 75 proven section patterns to design from, a deterministic checker that refuses a broken layout with the exact reason, an advisory design check (readability, Divi's stock look, repeated sections), and undo for every change, even ones made by other tools. The idea is to use both: ask your assistant to read this plugin's design guidance before it builds, build with any tool, then run the design check and fix what it finds.
@@ -270,10 +253,6 @@ Divi has announced its own MCP, which is not released yet, so this plugin has no
 = Is this an MCP server for Divi? =
 
 Yes. The plugin adds a Model Context Protocol (MCP) server to your own WordPress site, with 23 tools made for Divi 5 pages and Divi Projects. Any MCP client can use it: Claude, Cursor, Windsurf, VS Code with GitHub Copilot, Gemini CLI and others. ChatGPT connects through a custom connector that signs in with your WordPress login and gets every tool (the older custom GPT Action offers most of them).
-
-= Can I give it a screenshot or a URL and have it copy a page? =
-
-Yes, through your AI assistant. Give the assistant a screenshot or the address of a page and ask it to build that page in Divi 5. It uses this plugin's guides and section patterns, writes a layout, and the checker tests it before it is saved as a draft. The plugin itself does not look at images or fetch websites, and photos are never copied, so expect a close match to the design with your own images and text swapped in.
 
 = Can I use Claude on the web (claude.ai) without installing anything? =
 
@@ -383,103 +362,7 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 * Improved: the readme and the plugin's short description now say plainly that this is an MCP server for Divi 5.
 * Improved: verified on Divi 5.15.1.
 
-= 4.12.0 =
-* New: works with Divi 5.15. Pages that use Divi 5.15 components (a section, row or module saved once and reused) and their Slots are now accepted, so your assistant can read and edit them instead of being refused. Verified by saving real builder-made components and rendering them in Divi 5.15.1. A Slot in a row or section, a row or another Slot inside a Slot, and a column saved as a component are still refused until they have been checked the same way.
-* New: your assistant can see your site's components with `get_site_structure` (name, kind, Slot ids, how many pages use each; never their content) and is told when a change inside a component would not show, because Divi displays the component's own content on every page that uses it.
-* New: your assistant is told when a save would remove more than half of a page's text, images or modules, so a rewrite from a partial copy is caught. It is a warning, not a refusal, and Undo is available.
-* New: for a big page your assistant can read an outline or a single block instead of the whole layout (`get_page_layout` with `view`). On the real pages used for testing an outline is about a sixth of the size of the full layout.
-* Improved: a refusal is much shorter. The first violation about a block keeps its list of allowed blocks, later ones point back to it, and at most 25 are listed. In testing, a refusal that lists 96 nesting mistakes dropped from about 36,000 tokens to about 2,000.
-* Improved: a style value with an unclosed quote or bracket (for example `calc(10px`) is now refused. Divi writes it into the page's stylesheet as it is, and on Divi 5.15.1 it made every section lose its custom styling.
-* Improved: verified on Divi 5.15.1 (converter, style shapes, global styles, page titles and undo all re-checked on it).
-
-= 4.11.0 =
-* New: your AI assistant can now change the title of an existing page or Divi Project. Ask it to rename a page and it changes only the WordPress title (what shows in the page list and, by default, the browser tab), or the title and the layout together. It can preview the change first, follows Approval mode, only touches pages you can edit, and never changes the page address (slug) or leaves the layout rewritten. A title change is not covered by Undo, so your assistant tells you the old title and can set it back with one more request.
-* Improved: the style guide now explains that the page title and the big headline inside the layout are different things, so a request to "change the title" is no longer answered by editing only the headline.
-
-= 4.10.0 =
-* New: connect Claude on the web (claude.ai) with nothing to install. Turn on sign-in for Claude on the Settings screen, add the address it shows under Customize → Connectors in claude.ai, sign in to your own site and press Allow. Claude then works as you, with the permissions your account has, and every save is still checked and undoable. It is off until you turn it on, needs a public https address, and you can disconnect any app, or turn it off and remove everything, from the Settings screen.
-* New: `html_to_divi` turns HTML you already have into a Divi 5 page: the structure, every word, every link and the images. It previews first and tells you what it could not convert (scripts, forms, embeds, site navigation and CSS are never converted); with one more step it saves a draft. Colors and fonts are not converted yet.
-* New: a Test connection button on the Settings screen checks the address, the key and the permissions, and says in plain English what is wrong (for example a firewall blocking the REST API, plain permalinks, or a key owner who cannot edit pages).
-* Improved: the style guide now teaches the per-device settings that were checked on a real Divi: a smaller headline on phones, text size and alignment per device, spacing per device, and columns that stack on a phone. The image guide teaches how to make images of different shapes the same size with Divi's own settings.
-* Improved: the Settings screen explains that the ChatGPT route needs a paid ChatGPT plan, and mentions Laragon next to the other local tools. New FAQ answers cover plan usage, Divi AI, other AI plugins, Claude on the web and HTML conversion.
-* Changed: 21 tools instead of 20 (`html_to_divi`).
-
-= 4.9.0 =
-* New: your AI assistant can now see your WooCommerce products. `list_products` lists and counts them with their prices, stock status and categories, and `get_product` reads one product in full, including its variations. Both are read-only: they never show downloadable files, purchase notes, customer or order data, or the text of a password-protected product, and they need the permission to edit products (shop managers and administrators have it). Available over MCP and the REST API, not in the ChatGPT Action.
-* Improved: `get_site_structure` now also says how many items each content type has, so your assistant can answer "how many products (or pages, or posts) do I have?".
-
-= 4.8.0 =
-* New: your AI assistant can edit Divi Projects, not only pages. Every tool that reads, checks, saves, previews or undoes a page's layout now also works on a Divi Project, with the same checks, history and Approval mode. `list_divi_pages` takes an optional `post_type` (page or project) to list them. New pages are still always drafts, and posts and other content types are still refused.
-* New: `get_custom_fields` lets your assistant read the custom fields of one page or Divi Project you can edit, with their values, so the copy it writes fits and it uses the right field names. It is read-only. Keys WordPress keeps private, and fields that look like passwords or tokens, are never shown, and long values are cut. Available over MCP and the REST API, not in the ChatGPT Action.
-* Improved: `get_site_structure` now also lists the custom field names your posts use (names only, never values), and the style guide explains how to show a custom field in a module.
-* Fixed: a page with an Email Optin (signup) module that has custom fields can now be edited by your AI assistant. Before, the check did not recognise those custom fields and refused to save any change to that page, even one far from the form.
-
-= 4.7.0 =
-* New: your AI assistant can now use your Divi number and text variables in the pages it builds (for example a padding or heading-size variable, or a shared line of text), the same way it already reuses your global colors. The style guide it reads explains exactly where this works, and `list_global_styles` points it there.
-* New: when a layout uses a variable your site does not have, the check now tells your assistant (Divi would silently drop that value). This is advice only and never blocks a save.
-* As before, the plugin only reads: variables, colors and presets are created in Divi itself.
-* New: your AI assistant can show a custom field's value in a module, for example an Advanced Custom Fields name, photo or link, and the style guide it reads explains exactly where this works. When a layout uses a custom field your site does not have, the check now tells your assistant (Divi would show an empty module). This is advice only and never blocks a save.
-* Improved: when Advanced Custom Fields is active, `get_site_structure` now also says where each field group applies (for example "post_type == page"), so your assistant only uses fields that exist on the page it is editing.
-* Improved: the Settings screen now shows one line saying when your AI assistant last reached your site and what it did, or that no request has arrived yet, so you can tell at a glance whether the connection works.
-* Improved: with Approval mode on, a preview now only counts while the page is still as it was when previewed. If the page changed in the meantime (for example you saved it in the Divi builder), your assistant has to preview again.
-* Fixed: an assistant that sends the standard MCP notifications other than the first one (such as a cancellation) no longer gets an error back.
-
-= 4.6.0 =
-* New: your AI assistant can look up how your site is set up with `get_site_structure`: custom post types, taxonomies, image sizes and, when Advanced Custom Fields is active, its field groups and fields (names, labels, types and choices; never field values). Read-only.
-* New: Approval mode (Settings screen, off by default). When it is on, your AI assistant must preview every edit to a page's content before it can save it.
-* Improved: clearer setup on the Settings screen. Claude Desktop now gets the working setup (it connects through a small Node.js helper, so the screen says Node.js is needed and what to do if Mac or Windows reports a missing `npx`), Gemini CLI has its own tab, and there is a note on which assistants can reach a local site. The Features screen says that your global colors, variables and presets are read-only.
-* Fixed: the connection check (`ping`) now answers exactly as the MCP specification asks, which strict clients require.
-* New: FAQ entries on safety, token use, Gemini, local sites and the Mac connection error.
-
-= 4.5.0 =
-* Fixed: the "Recent AI edits" list on the dashboard now shows only pages you can restore. Edits to other kinds of layouts, such as a header or footer saved by an add-on, no longer appear there with a Restore button that cannot work.
-
-= 4.4.0 =
-* Safer: your AI assistant can no longer save custom CSS, JavaScript or PHP through a page layout. The checker refuses custom-CSS fields, Divi Code modules, script, style and iframe markup, javascript: links and event attributes, and says exactly where. Code already on a page, for example custom CSS you added in the Visual Builder, stays as it is.
-* New: your AI assistant can look up your site's own Divi colors and presets, so the pages it builds can match your site. A new read-only tool, `list_global_styles`, lists them.
-* New: when a page uses a color or preset your site does not have, the save and preview results now say so. The save still goes ahead, and Divi shows that part of the page with its default look.
-* It cannot create or change presets or colors.
-
-= 4.2.0 =
-* New: preview before saving. `update_page_layout` and `edit_page_content` accept `dry_run`: they return the checker's verdict and a short list of the blocks and settings that would change, and save nothing.
-
-= 4.1.0 =
-* Undo history is now kept in its own table in your database instead of in each page's custom fields. Pages and the front end no longer load it, and copying or exporting a page no longer carries its history along.
-* Existing undo history is moved over automatically. Nothing changes in how undo works or in what your AI assistant sees.
-* Going back to version 4.0.0 afterwards is not supported: it would not find the moved history.
-* Deleting a page still deletes its undo history.
-
-= 4.0.0 =
-* Renamed to JHMG AI Editor for Divi 5 (plugin folder and slug: `jhmg-ai-editor-for-divi-5`).
-* `create_page` is part of this plugin: create new pages, always saved as drafts.
-* New: `list_media_images` lets your AI reuse the images already in your Media Library (read-only).
-* New: a built-in pack of 44 original images. Section patterns and guides now use it, so no images are loaded from other websites.
-* Undo history (`list_page_history`, `get_page_history_entry`, `restore_page_version`) is part of this plugin.
-* Removed every tool that changed site settings or saved CSS or PHP code, and all licensing code, from this plugin.
-* The plugin makes no calls to external services and loads no remote files.
-* Dashboard: one card about the separate add-on, which you can dismiss.
-
-= 3.5.0 =
-* Undo for AI edits: the previous version of a page is kept when the AI saves it, and can be restored by the AI or from the Dashboard.
-
-= 3.4.0 =
-* Support for 24 more Divi 5 modules, each verified to render on Divi 5.14.
-* A notice when your Divi is newer than the newest version this plugin was verified on.
-
-= 3.3.0 =
-* Prepared for the WordPress.org directory. Verified on WordPress 7.1 and Divi 5.14.
-
-= 3.2.0 =
-* Surgical edits: change one piece of text without rebuilding the page (`edit_page_content`).
-
-= 3.1.0 =
-* A guided connection screen for Claude, Cursor, VS Code, Gemini, ChatGPT and other MCP clients.
-
-= 2.0.0 to 3.0.0 =
-* MCP server and REST API, OpenAPI spec for ChatGPT, the deterministic Divi 5 checker, the style, site, landing and image guides, the section pattern library and the admin screens.
-
-= 1.0.0 =
-* Initial release.
+Older releases (4.12.0 and earlier) are listed in the file changelog.txt, included with the plugin.
 
 == Upgrade Notice ==
 
