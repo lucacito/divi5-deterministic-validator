@@ -37,6 +37,7 @@ final class AdminPage
         add_action('admin_post_ai_editor_divi5_site_dna', [$this, 'handleSiteDna']);
         add_action('admin_post_' . WhatsNew::ACTION, [$this, 'handleDismissWhatsNew']);
         add_action('wp_ajax_ai_editor_divi5_diagnose', [$this, 'handleDiagnose']);
+        add_action('wp_ajax_ai_editor_divi5_connect_status', [$this, 'handleConnectStatus']);
         StudioAjax::register();
         OAuthAdmin::registerHooks();
     }
@@ -315,6 +316,45 @@ final class AdminPage
         ];
 
         wp_send_json_success( [ 'findings' => ConnectionDiagnosis::explain( $probes, $site ) ] );
+    }
+
+    /**
+     * The Connect screen's poll: has an assistant reached the site since the screen opened? Needs manage_options and
+     * the screen's nonce. Reads only the usage log and, when the sign-in is on, the live grants; sends nothing out.
+     */
+    public function handleConnectStatus(): void
+    {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [ 'message' => __( 'You are not allowed to check this.', 'jhmg-ai-editor-for-divi-5' ) ], 403 );
+        }
+        if ( false === check_ajax_referer( 'ai_editor_divi5_connect_status', 'nonce', false ) ) {
+            wp_send_json_error( [ 'message' => __( 'This page has expired. Reload it and try again.', 'jhmg-ai-editor-for-divi-5' ) ], 403 );
+        }
+
+        // phpcs:disable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- verified above; the row id is cast and the families are validated strictly.
+        $since       = isset( $_POST['since'] ) ? absint( wp_unslash( $_POST['since'] ) ) : 0;
+        $rawFamilies = isset( $_POST['families'] ) && is_string( $_POST['families'] ) ? wp_unslash( $_POST['families'] ) : '';
+        // phpcs:enable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        $families = ConnectStatus::sanitizeFamilies( strlen( $rawFamilies ) <= 8192 ? json_decode( $rawFamilies, true ) : null );
+
+        $grants = [];
+        if ( OAuthSettings::enabled() ) {
+            $grants = OAuthAdmin::rows(
+                OAuthRuntime::store()->liveGrants( time(), ConnectStatus::MAX_FAMILIES ),
+                static function ( string $id ): string {
+                    $client = OAuthRuntime::clients()->get( $id );
+
+                    return null === $client ? '' : $client['name'];
+                },
+                static function ( int $id ): string {
+                    $u = get_userdata( $id );
+
+                    return false === $u ? '' : (string) $u->display_name;
+                }
+            );
+        }
+
+        wp_send_json_success( ConnectStatus::state( $since, UsageTracker::latestSuccess(), $families, $grants ) );
     }
 
     /** Whether the site address is a local development address (localhost, *.local, *.test and similar). */

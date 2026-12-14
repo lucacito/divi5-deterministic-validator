@@ -135,6 +135,7 @@ require_once __DIR__ . '/StudioScreen.php';
 require_once __DIR__ . '/ExtensionGuard.php';
 require_once __DIR__ . '/PageAccess.php';
 require_once __DIR__ . '/ConnectionDiagnosis.php';
+require_once __DIR__ . '/ConnectStatus.php';
 require_once __DIR__ . '/MediaLibrary.php';
 require_once __DIR__ . '/MediaService.php';
 require_once __DIR__ . '/RestController.php';

@@ -212,6 +212,44 @@ final class UsageTracker
         ];
     }
 
+    /**
+     * The newest logged request that did not fail, with its row id and age in seconds (computed by the database, as in
+     * lastRequest()). The Connect screen compares the id with the one it saw when it opened.
+     *
+     * @return ?array{id:int, endpoint:string, client:string, age:int}
+     */
+    public static function latestSuccess(): ?array
+    {
+        global $wpdb;
+        $table = self::tableName();
+        // Table name from $wpdb->prefix (trusted); no user input in the query.
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $row = $wpdb->get_row( "SELECT id, endpoint, client, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age FROM {$table} WHERE result <> 'error' ORDER BY created_at DESC, id DESC LIMIT 1", ARRAY_A );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+        return self::latestSuccessFromRow( is_array( $row ) ? $row : null );
+    }
+
+    /**
+     * Pure shaping of the latestSuccess() query result.
+     *
+     * @param ?array<string,mixed> $row
+     * @return ?array{id:int, endpoint:string, client:string, age:int}
+     */
+    public static function latestSuccessFromRow(?array $row): ?array
+    {
+        if (!is_array($row) || !isset($row['id'], $row['endpoint'])) {
+            return null;
+        }
+
+        return [
+            'id'       => (int) $row['id'],
+            'endpoint' => (string) $row['endpoint'],
+            'client'   => (string) ($row['client'] ?? ''),
+            'age'      => max(0, (int) ($row['age'] ?? 0)),
+        ];
+    }
+
     public static function getRecent(int $limit = 50): array
     {
         global $wpdb;

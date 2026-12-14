@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Divi5Validator\Tests;
 
 use AiEditorDivi5\WP\AdminPage;
+use AiEditorDivi5\WP\UsageTracker;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../wp-plugin/src/AdminPage.php';
+require_once __DIR__ . '/../wp-plugin/src/UsageTracker.php';
 
 /** The one-line "has an assistant reached this site yet?" status on the Settings screen. */
 class AdminLastRequestTest extends TestCase
@@ -29,5 +31,33 @@ class AdminLastRequestTest extends TestCase
     {
         $text = AdminPage::lastRequestText(['endpoint' => 'ping', 'client' => '', 'age' => 5], 'less than a minute');
         $this->assertSame('Last request from an AI assistant: less than a minute ago (ping, unknown assistant).', $text);
+    }
+
+    public function testNoSuccessfulRowShapesToNull(): void
+    {
+        $this->assertNull(UsageTracker::latestSuccessFromRow(null));
+        $this->assertNull(UsageTracker::latestSuccessFromRow(['endpoint' => 'x']));
+    }
+
+    public function testASuccessfulRowComesBackTyped(): void
+    {
+        $this->assertSame(
+            ['id' => 9, 'endpoint' => 'list_pages', 'client' => '', 'age' => 3],
+            UsageTracker::latestSuccessFromRow(['id' => '9', 'endpoint' => 'list_pages', 'client' => '', 'age' => '3'])
+        );
+    }
+
+    public function testTheSuccessQueryIgnoresErrorsAndTheHandlerIsGuarded(): void
+    {
+        $tracker = (string) file_get_contents(__DIR__ . '/../wp-plugin/src/UsageTracker.php');
+        $this->assertStringContainsString("result <> 'error'", $tracker);
+
+        $admin = (string) file_get_contents(__DIR__ . '/../wp-plugin/src/AdminPage.php');
+        $start = strpos($admin, 'function handleConnectStatus');
+        $this->assertNotFalse($start);
+        $body = substr($admin, (int) $start, 2500);
+        $this->assertStringContainsString("current_user_can( 'manage_options' )", $body);
+        $this->assertStringContainsString("ai_editor_divi5_connect_status", $body);
+        $this->assertStringContainsString("wp_ajax_ai_editor_divi5_connect_status", $admin);
     }
 }
