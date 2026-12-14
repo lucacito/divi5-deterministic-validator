@@ -333,6 +333,7 @@ final class AdminPage
 
         // phpcs:disable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- verified above; the row id is cast and the families are validated strictly.
         $since       = isset( $_POST['since'] ) ? absint( wp_unslash( $_POST['since'] ) ) : 0;
+        $sinceTs     = isset( $_POST['since_ts'] ) ? absint( wp_unslash( $_POST['since_ts'] ) ) : 0;
         $rawFamilies = isset( $_POST['families'] ) && is_string( $_POST['families'] ) ? wp_unslash( $_POST['families'] ) : '';
         // phpcs:enable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
         $families = ConnectStatus::sanitizeFamilies( strlen( $rawFamilies ) <= 8192 ? json_decode( $rawFamilies, true ) : null );
@@ -354,7 +355,7 @@ final class AdminPage
             );
         }
 
-        wp_send_json_success( ConnectStatus::state( $since, UsageTracker::latestSuccess(), $families, $grants ) );
+        wp_send_json_success( ConnectStatus::state( $since, $sinceTs, UsageTracker::latestSuccess(), $families, $grants ) );
     }
 
     /** Whether the site address is a local development address (localhost, *.local, *.test and similar). */

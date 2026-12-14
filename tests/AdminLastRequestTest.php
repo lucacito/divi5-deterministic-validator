@@ -42,8 +42,8 @@ class AdminLastRequestTest extends TestCase
     public function testASuccessfulRowComesBackTyped(): void
     {
         $this->assertSame(
-            ['id' => 9, 'endpoint' => 'list_pages', 'client' => '', 'age' => 3],
-            UsageTracker::latestSuccessFromRow(['id' => '9', 'endpoint' => 'list_pages', 'client' => '', 'age' => '3'])
+            ['id' => 9, 'endpoint' => 'list_pages', 'client' => '', 'age' => 3, 'ts' => 1700000000],
+            UsageTracker::latestSuccessFromRow(['id' => '9', 'endpoint' => 'list_pages', 'client' => '', 'age' => '3', 'ts' => '1700000000'])
         );
     }
 
@@ -55,9 +55,11 @@ class AdminLastRequestTest extends TestCase
         $admin = (string) file_get_contents(__DIR__ . '/../wp-plugin/src/AdminPage.php');
         $start = strpos($admin, 'function handleConnectStatus');
         $this->assertNotFalse($start);
-        $body = substr($admin, (int) $start, 2500);
+        $end   = strpos($admin, 'function ', (int) $start + 10);
+        $body  = substr($admin, (int) $start, false === $end ? null : $end - (int) $start);
         $this->assertStringContainsString("current_user_can( 'manage_options' )", $body);
         $this->assertStringContainsString("ai_editor_divi5_connect_status", $body);
+        $this->assertStringContainsString("since_ts", $body);
         $this->assertStringContainsString("wp_ajax_ai_editor_divi5_connect_status", $admin);
     }
 }

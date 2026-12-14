@@ -214,9 +214,9 @@ final class UsageTracker
 
     /**
      * The newest logged request that did not fail, with its row id and age in seconds (computed by the database, as in
-     * lastRequest()). The Connect screen compares the id with the one it saw when it opened.
+     * lastRequest()). The Connect screen compares the id and the unix time (ids restart after the log is cleared) with the row it saw when it opened.
      *
-     * @return ?array{id:int, endpoint:string, client:string, age:int}
+     * @return ?array{id:int, endpoint:string, client:string, age:int, ts:int}
      */
     public static function latestSuccess(): ?array
     {
@@ -224,7 +224,7 @@ final class UsageTracker
         $table = self::tableName();
         // Table name from $wpdb->prefix (trusted); no user input in the query.
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-        $row = $wpdb->get_row( "SELECT id, endpoint, client, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age FROM {$table} WHERE result <> 'error' ORDER BY created_at DESC, id DESC LIMIT 1", ARRAY_A );
+        $row = $wpdb->get_row( "SELECT id, endpoint, client, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age, UNIX_TIMESTAMP(created_at) AS ts FROM {$table} WHERE result <> 'error' ORDER BY created_at DESC, id DESC LIMIT 1", ARRAY_A );
         // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
         return self::latestSuccessFromRow( is_array( $row ) ? $row : null );
@@ -234,7 +234,7 @@ final class UsageTracker
      * Pure shaping of the latestSuccess() query result.
      *
      * @param ?array<string,mixed> $row
-     * @return ?array{id:int, endpoint:string, client:string, age:int}
+     * @return ?array{id:int, endpoint:string, client:string, age:int, ts:int}
      */
     public static function latestSuccessFromRow(?array $row): ?array
     {
@@ -247,6 +247,7 @@ final class UsageTracker
             'endpoint' => (string) $row['endpoint'],
             'client'   => (string) ($row['client'] ?? ''),
             'age'      => max(0, (int) ($row['age'] ?? 0)),
+            'ts'       => max(0, (int) ($row['ts'] ?? 0)),
         ];
     }
 

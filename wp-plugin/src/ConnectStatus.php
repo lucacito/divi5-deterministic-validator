@@ -44,19 +44,22 @@ final class ConnectStatus
     }
 
     /**
-     * @param ?array{id:int,endpoint:string,client:string,age:int}         $latest        UsageTracker::latestSuccess()
+     * @param ?array{id:int,endpoint:string,client:string,age:int,ts:int}  $latest        UsageTracker::latestSuccess()
      * @param list<string>                                                 $knownFamilies families that existed when the screen opened
      * @param list<array{family:string,app:string,user:string,since:int}>  $grants        OAuthAdmin::rows()
-     * @return array{state:string,row_id:int,client:string,endpoint:string,app:string}
+     * @return array{state:string,row_id:int,row_ts:int,client:string,endpoint:string,app:string}
      */
-    public static function state( int $sinceRowId, ?array $latest, array $knownFamilies, array $grants ): array
+    public static function state( int $sinceRowId, int $sinceRowTs, ?array $latest, array $knownFamilies, array $grants ): array
     {
         $rowId = null === $latest ? 0 : $latest['id'];
+        $rowTs = null === $latest ? 0 : $latest['ts'];
 
-        if ( null !== $latest && $latest['id'] !== $sinceRowId ) {
+        // A row is "new" by its id OR its time: clearing the log restarts the ids, so a first request can reuse the baseline's id.
+        if ( null !== $latest && ( $latest['id'] !== $sinceRowId || $latest['ts'] !== $sinceRowTs ) ) {
             return [
                 'state'    => 'connected',
                 'row_id'   => $rowId,
+                'row_ts'   => $rowTs,
                 'client'   => $latest['client'],
                 'endpoint' => $latest['endpoint'],
                 'app'      => '',
@@ -72,23 +75,24 @@ final class ConnectStatus
         if ( [] !== $new ) {
             usort( $new, static fn ( array $a, array $b ): int => $b['since'] <=> $a['since'] );
 
-            return [ 'state' => 'signed_in', 'row_id' => $rowId, 'client' => '', 'endpoint' => '', 'app' => $new[0]['app'] ];
+            return [ 'state' => 'signed_in', 'row_id' => $rowId, 'row_ts' => $rowTs, 'client' => '', 'endpoint' => '', 'app' => $new[0]['app'] ];
         }
 
-        return [ 'state' => 'waiting', 'row_id' => $rowId, 'client' => '', 'endpoint' => '', 'app' => '' ];
+        return [ 'state' => 'waiting', 'row_id' => $rowId, 'row_ts' => $rowTs, 'client' => '', 'endpoint' => '', 'app' => '' ];
     }
 
     /**
      * What the screen remembers when it opens.
      *
-     * @param ?array{id:int,endpoint:string,client:string,age:int}         $latest
+     * @param ?array{id:int,endpoint:string,client:string,age:int,ts:int}  $latest
      * @param list<array{family:string,app:string,user:string,since:int}>  $grants
-     * @return array{row_id:int,families:list<string>}
+     * @return array{row_id:int,row_ts:int,families:list<string>}
      */
     public static function baseline( ?array $latest, array $grants ): array
     {
         return [
             'row_id'   => null === $latest ? 0 : $latest['id'],
+            'row_ts'   => null === $latest ? 0 : $latest['ts'],
             'families' => array_values( array_map( static fn ( array $g ): string => $g['family'], $grants ) ),
         ];
     }
