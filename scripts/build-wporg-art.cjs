@@ -166,7 +166,7 @@ async function renderShots(browser) {
   const shots = [
     // [file, tab, optional selector: crop just below this element]
     ['screenshot-1.png', 'dashboard', null],
-    ['screenshot-2.png', 'settings', '.aied-view > .aied-card'], // the Connect card; not the dev site's activity log
+    ['screenshot-2.png', 'connect', '#aied-connect'], // the Connect screen
     ['screenshot-3.png', 'features', null],
   ];
   const only = (process.argv[3] || '').split(',').filter(Boolean);

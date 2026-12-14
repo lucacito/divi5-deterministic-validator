@@ -23,7 +23,7 @@ The plugin is designed to work alongside Divi's upcoming MCP and any other tool 
 
 = How it works =
 
-1. Connect your own AI assistant with one key (copy and paste, about two minutes).
+1. Connect your own AI assistant from the Connect tab (about two minutes).
 2. Tell it what you want in plain English, for example "change the phone number on the Contact page" or "build me a landing page for my dental clinic".
 3. The built-in guides steer it, a checker refuses a broken layout with the exact reason, and the previous version of the page is kept so you can undo.
 
@@ -38,7 +38,7 @@ This plugin does not connect to any external service. Your AI assistant connects
 
 1. In your WordPress admin, go to Plugins → Add New, search for "JHMG AI Editor for Divi 5", then install and activate it. (Or upload the `jhmg-ai-editor-for-divi-5` folder to `/wp-content/plugins/` and activate it on the Plugins screen.)
 2. Open **AI Editor** in your WordPress admin sidebar.
-3. Go to **Settings**, choose your AI assistant and copy the ready-made setup into it.
+3. Open the **Connect** tab, choose your AI assistant and follow the three steps.
 4. Ask your assistant to list your Divi 5 pages to check that it is connected.
 
 = Requirements =
@@ -47,9 +47,8 @@ This plugin does not connect to any external service. Your AI assistant connects
 * PHP 8.1 or later
 * The Divi 5 theme (Divi 4 and its shortcode format are not supported)
 * Pretty permalinks (Settings → Permalinks, any option except "Plain")
-* For Claude Desktop: Node.js (free, from nodejs.org)
-* For Claude on the web (claude.ai): your site must be reachable over public HTTPS
-* For ChatGPT: your site must be reachable over public HTTPS, you must turn on the sign-in in Settings, and custom connectors need a paid ChatGPT plan with Developer mode
+* For Claude (claude.ai or the desktop app): a site reachable over public HTTPS, nothing to install. For Claude Desktop with a local or http-only site: Node.js (free, from nodejs.org)
+* For ChatGPT: your site must be reachable over public HTTPS, you must turn on the sign-in on the Connect tab, and custom connectors need a paid ChatGPT plan with Developer mode
 
 == Frequently Asked Questions ==
 
@@ -64,9 +63,9 @@ What to expect: your assistant, not the plugin, looks at the picture or reads th
 
 = How it works (in plain words) =
 
-1. Connect your own AI assistant (Claude, ChatGPT, Cursor or Copilot) to your site with one key. It is copy and paste, and takes about two minutes.
+1. Open the Connect tab and choose your AI assistant. Claude signs in with one address and no key; the others use a key you copy and paste. It takes about two minutes.
 2. Tell it what you want in plain English, for example "change the phone number on the Contact page" or "build me a landing page for my dental clinic".
-3. The built-in guides and section patterns steer the AI, using your own Media Library images when it can.
+3. The built-in guides and section patterns steer the AI, using your Media Library images when it can.
 4. A checker tests the page against fixed rules before it is saved. A broken change is refused with the reason; a good one is saved and can be undone.
 
 = What makes it smart =
@@ -151,7 +150,7 @@ A separate, optional Pro add-on is available (details at https://divi5lab.com/pl
 
 = Compatible AI assistants =
 
-* Claude on the web (claude.ai custom connector), by signing in to your own site (turn it on in Settings; needs a public https address)
+* Claude on the web (claude.ai custom connector), by signing in to your own site (turn it on in the Connect tab; needs a public https address)
 * Claude (Desktop and Claude Code), through MCP (Claude Desktop needs Node.js installed)
 * Gemini CLI, through MCP
 * Cursor and Windsurf, through MCP
@@ -211,7 +210,7 @@ No. The check runs in PHP on your own server. Your assistant only reads what the
 
 = Does it work with Gemini? =
 
-Yes. It has been tested with Gemini CLI: copy the one command from the Gemini tab on the Settings screen. Any assistant that supports remote MCP servers can connect.
+Yes. It has been tested with Gemini CLI: copy the one command from the Gemini choice on the Connect tab. Any assistant that supports remote MCP servers can connect.
 
 = Does it work with WooCommerce? =
 Yes, for reading. Your assistant can list and count your products and read one product in full (name, description, price, stock, categories, variations), so it can answer store questions and write shop pages that match your catalogue. It never changes a product: prices and stock are not touched by this plugin.
@@ -230,7 +229,7 @@ Assistants that run on your own computer (Claude Code, Claude Desktop, Cursor, V
 
 = I get an error on my Mac when I connect Claude Desktop =
 
-Claude Desktop connects through a small helper that needs Node.js. Install the LTS version from nodejs.org, then fully quit Claude Desktop (Cmd+Q) and open it again. The Claude tab on the Settings screen has the details.
+Claude Desktop connects through a small helper that needs Node.js. Install the LTS version from nodejs.org, then fully quit Claude Desktop (Cmd+Q) and open it again. The Claude choice on the Connect tab has the details.
 
 = My host cuts me off after I connect (too many 404 errors) =
 
@@ -256,7 +255,7 @@ Yes. The plugin adds a Model Context Protocol (MCP) server to your own WordPress
 
 = Can I use Claude on the web (claude.ai) without installing anything? =
 
-Yes. On the Settings screen, turn on sign-in for Claude and copy the address it shows. In claude.ai open Customize → Connectors, choose "Add custom connector" and paste the address. Claude opens your own site: you sign in to WordPress and press Allow. There is no Node.js, no config file and no API key to paste. Claude then works as you, with exactly the permissions your account has, and every save is still checked and undoable. You can disconnect it from the Settings screen at any time. It needs your site to be reachable over public https (Claude connects from the internet), so it does not work on a local site; the other ways of connecting are unchanged. It is off until you turn it on.
+Yes. On the Connect tab, choose Claude, turn on sign-in and copy the address it shows. In claude.ai open Customize → Connectors, choose "Add custom connector" and paste the address. Claude opens your own site: you sign in to WordPress and press Allow. There is no Node.js, no config file and no API key to paste. Claude then works as you, with exactly the permissions your account has, and every save is still checked and undoable. You can disconnect it from the Settings screen at any time. It needs your site to be reachable over public https (Claude connects from the internet), so it does not work on a local site. It is off until you turn it on.
 
 = Can it turn my HTML page into a Divi page? =
 
@@ -284,7 +283,7 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 == Screenshots ==
 
 1. The Dashboard: your setup progress and your results.
-2. Settings: one API key, a copy-and-paste setup for Claude, Cursor, VS Code, Gemini, ChatGPT or any MCP client, and a Test connection button that checks your setup and shows plain-English errors if anything is wrong.
+2. Connect: choose Claude, ChatGPT, Claude Code, Cursor, VS Code or Gemini and follow three steps. The screen shows when your assistant has connected, and a Test connection button shows plain-English errors if anything is wrong.
 3. Features: everything your AI assistant can do on your Divi 5 site.
 
 == Changelog ==
