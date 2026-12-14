@@ -26,12 +26,33 @@ class ConnectClientsTest extends TestCase
         return AdminPage::connectClients(self::SITE, self::KEY);
     }
 
-    public function testHasAllSixClients(): void
+    public function testHasTheSixClientsAndClaudeCode(): void
     {
         $this->assertSame(
-            ['claude', 'cursor', 'vscode', 'gemini', 'chatgpt', 'other'],
+            ['claude', 'cursor', 'vscode', 'gemini', 'chatgpt', 'other', 'claude-code'],
             array_keys($this->clients())
         );
+    }
+
+    public function testTheSixOriginalEntriesAreByteIdentical(): void
+    {
+        // Frozen before the Connect screen added 'claude-code': a user's pasted setup must not change under them.
+        $six = $this->clients();
+        unset($six['claude-code']);
+        $this->assertSame('3718f4d3539c24510f18fc7d3bc2b300ef34cf6b8d1a70d3c9de438699e55e4b', hash('sha256', serialize($six)));
+    }
+
+    public function testClaudeCodeIsOneCommandWithTheRealAddressAndKey(): void
+    {
+        $c = $this->clients()['claude-code'];
+        $this->assertSame('mcp', $c['transport']);
+        $this->assertSame('command', $c['format']);
+        $this->assertSame(
+            'claude mcp add --transport http ai-editor-divi5 ' . self::SITE . '/wp-json/ai-editor-divi5/v1/mcp --header "Authorization: Bearer ' . self::KEY . '"',
+            $c['snippet']
+        );
+        $this->assertStringEndsWith('/guides/connect-claude-to-divi-5', (string) $c['guide']);
+        $this->assertNull($c['specUrl']);
     }
 
     public function testMcpClientsUseMcpServersShapeWithBearerKey(): void

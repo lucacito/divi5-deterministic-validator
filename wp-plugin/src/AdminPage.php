@@ -338,22 +338,7 @@ final class AdminPage
         // phpcs:enable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
         $families = ConnectStatus::sanitizeFamilies( strlen( $rawFamilies ) <= 8192 ? json_decode( $rawFamilies, true ) : null );
 
-        $grants = [];
-        if ( OAuthSettings::enabled() ) {
-            $grants = OAuthAdmin::rows(
-                OAuthRuntime::store()->liveGrants( time(), ConnectStatus::MAX_FAMILIES ),
-                static function ( string $id ): string {
-                    $client = OAuthRuntime::clients()->get( $id );
-
-                    return null === $client ? '' : $client['name'];
-                },
-                static function ( int $id ): string {
-                    $u = get_userdata( $id );
-
-                    return false === $u ? '' : (string) $u->display_name;
-                }
-            );
-        }
+        $grants = ConnectScreen::grants(); // none while the sign-in is off
 
         wp_send_json_success( ConnectStatus::state( $since, $sinceTs, UsageTracker::latestSuccess(), $families, $grants ) );
     }
@@ -427,6 +412,7 @@ final class AdminPage
      *    (its config file runs local commands only, so a remote server needs the bridge; needs Node.js).
      *  - VS Code (mcp.json): {"servers":{...}} with "type":"http".
      *  - Gemini CLI: one `gemini mcp add` command, not a config file.
+     *  - Claude Code: one `claude mcp add` command with the real address and key (the Connect screen's own choice).
      *  - ChatGPT: no snippet. It connects as a custom MCP connector that signs in with OAuth (mcpUrl, plus the
      *    sign-in switch); the older custom GPT Action (specUrl) is kept as a legacy route while OpenAI retires custom GPTs.
      *
@@ -477,6 +463,7 @@ final class AdminPage
             'gemini'  => ['transport' => 'mcp',     'snippet' => $geminiCommand, 'format' => 'command', 'guide' => null, 'specUrl' => null],
             'chatgpt' => ['transport' => 'connector', 'snippet' => null,         'format' => null,      'guide' => $guides . 'connect-chatgpt-to-divi-5', 'specUrl' => $specUrl, 'mcpUrl' => $mcpUrl],
             'other'   => ['transport' => 'mcp',     'snippet' => $mcpSnippet,    'format' => 'json',    'guide' => null, 'specUrl' => null],
+            'claude-code' => ['transport' => 'mcp', 'snippet' => 'claude mcp add --transport http ai-editor-divi5 ' . $mcpUrl . ' --header "Authorization: ' . $bearer . '"', 'format' => 'command', 'guide' => $guides . 'connect-claude-to-divi-5', 'specUrl' => null],
         ];
     }
 
@@ -609,48 +596,20 @@ final class AdminPage
     }
 
     /**
-     * Per-client "where does it go" steps. Returns HTML-safe list items; any inline
-     * code is escaped here so the caller can echo them directly.
+     * Per-client "where does it go" steps for the old Settings card (removed with it). The strings live in
+     * ConnectScreen::clientSteps(); the old card adds the Claude Code line, which the Connect screen gives its own choice.
      *
      * @return list<string>
      */
     private function mcpSteps( string $id ): array
     {
-        $code = static fn( string $s ): string => '<code>' . esc_html( $s ) . '</code>';
-        switch ( $id ) {
-            case 'claude':
-                return [
-                    esc_html__( 'Claude Desktop needs Node.js (free, from nodejs.org: choose the LTS version). It reaches your site through a small helper, mcp-remote, which runs on Node.js. Claude Code does not need it.', 'jhmg-ai-editor-for-divi-5' ),
-                    esc_html__( 'Claude Desktop: open your config file —', 'jhmg-ai-editor-for-divi-5' ) . ' '
-                        . $code( '~/Library/Application Support/Claude/claude_desktop_config.json' ) . ' '
-                        . esc_html__( '(macOS) or', 'jhmg-ai-editor-for-divi-5' ) . ' '
-                        . $code( '%APPDATA%\\Claude\\claude_desktop_config.json' ) . ' ' . esc_html__( '(Windows).', 'jhmg-ai-editor-for-divi-5' ),
-                    esc_html__( 'Paste the snippet below, then fully quit and relaunch Claude Desktop (not just close the window).', 'jhmg-ai-editor-for-divi-5' ),
-                    esc_html__( 'Prefer Claude Code (CLI)? Run:', 'jhmg-ai-editor-for-divi-5' ) . ' '
-                        . $code( 'claude mcp add --transport http ai-editor-divi5 <MCP-URL> --header "Authorization: Bearer <KEY>"' ),
-                ];
-            case 'cursor':
-                return [
-                    esc_html__( 'Open Cursor Settings → MCP (or edit', 'jhmg-ai-editor-for-divi-5' ) . ' ' . $code( '.cursor/mcp.json' ) . ' ' . esc_html__( 'in your project).', 'jhmg-ai-editor-for-divi-5' ),
-                    esc_html__( 'Add the snippet below, then use Cursor’s agent mode — plain chat mode will not call the tools.', 'jhmg-ai-editor-for-divi-5' ),
-                ];
-            case 'vscode':
-                return [
-                    esc_html__( 'Open Settings → Copilot → MCP Servers (search “MCP” if the path has moved).', 'jhmg-ai-editor-for-divi-5' ),
-                    esc_html__( 'Add the snippet below, then use Copilot’s agent mode — standard chat mode will not reach the plugin.', 'jhmg-ai-editor-for-divi-5' ),
-                ];
-            case 'gemini':
-                return [
-                    esc_html__( 'Install Gemini CLI if you have not already, then run the command below in a terminal. It saves the connection for you, so there is no file to edit.', 'jhmg-ai-editor-for-divi-5' ),
-                    esc_html__( 'Start Gemini CLI and ask it to list your Divi 5 pages to check that it is connected.', 'jhmg-ai-editor-for-divi-5' ),
-                ];
-            case 'other':
-            default:
-                return [
-                    esc_html__( 'Add the snippet below to your assistant’s MCP configuration.', 'jhmg-ai-editor-for-divi-5' ),
-                    esc_html__( 'Works with Windsurf and any client that supports MCP Streamable HTTP.', 'jhmg-ai-editor-for-divi-5' ),
-                ];
+        $steps = ConnectScreen::clientSteps( $id );
+        if ( 'claude' === $id ) {
+            $steps[] = esc_html__( 'Prefer Claude Code (CLI)? Run:', 'jhmg-ai-editor-for-divi-5' ) . ' '
+                . '<code>' . esc_html( 'claude mcp add --transport http ai-editor-divi5 <MCP-URL> --header "Authorization: Bearer <KEY>"' ) . '</code>';
         }
+
+        return $steps;
     }
 
     // ---------------------------------------------------------------

@@ -62,6 +62,7 @@ class WpOrgComplianceTest extends TestCase
         'divi5lab.com' => 'Author URI, the connection guides and the one Pro add-on card link (links, never fetched)',
         'wordpress.org' => 'the review reminder links to this plugin\'s own reviews page on WordPress.org (a link the user chooses to open, never fetched)',
         'example.com'  => 'reserved documentation domain (RFC 2606) for examples',
+        'claude.ai' => 'the Connect screen links to Claude\'s own connector settings page (a link the user chooses to open, never fetched)',
         'youtu.be'     => 'the demo video link in readme.txt (a link the reader chooses to open on WordPress.org, never fetched or embedded by the plugin)',
     ];
 

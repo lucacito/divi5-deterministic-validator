@@ -8,6 +8,7 @@ use AiEditorDivi5\WP\AdminPage;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../wp-plugin/src/AdminPage.php';
+require_once __DIR__ . '/../wp-plugin/src/ConnectScreen.php';
 
 /**
  * Renders just the connect card and asserts the guidance a confused user needs:
