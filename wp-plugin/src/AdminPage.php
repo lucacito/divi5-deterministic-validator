@@ -149,7 +149,7 @@ final class AdminPage
     /** Whether an assistant has ever reached the site: any recorded request (the Dashboard's own rule). */
     public static function everConnected(): bool
     {
-        return (int) UsageTracker::getSummary()['total'] > 0;
+        return UsageTracker::hasAny();
     }
 
     /**
@@ -440,10 +440,12 @@ final class AdminPage
     // Derived data (no new storage — computed from existing classes)
     // ---------------------------------------------------------------
 
-    /** @return array{steps: list<array{label:string, done:bool}>, done:int, total:int, pct:int} */
-    private function setupProgress(): array
+    /**
+     * @param array{total:int,saved:int,reads:int,invalid:int,today:int,byClient:list<array<string,mixed>>} $summary the usage summary, read once by the Dashboard
+     * @return array{steps: list<array{label:string, done:bool}>, done:int, total:int, pct:int}
+     */
+    private function setupProgress( array $summary ): array
     {
-        $summary = UsageTracker::getSummary();
         $steps = [
             ['label' => __( 'Plugin activated', 'jhmg-ai-editor-for-divi-5' ),            'done' => true],
             ['label' => __( 'AI assistant connected', 'jhmg-ai-editor-for-divi-5' ),      'done' => (int) $summary['total'] > 0],
@@ -532,8 +534,7 @@ final class AdminPage
         $filtered = apply_filters( 'jhmg_aied_admin_tabs', [] );
         $extra    = ExtensionGuard::tabs( $filtered, self::CORE_TABS );
         $tabs     = self::tabs( $filtered );
-        $summary  = UsageTracker::getSummary();
-        $connected = (int) $summary['total'] > 0;
+        $connected = self::everConnected();
         $tab      = self::currentTab( array_keys( $tabs ), self::defaultTab( $connected ) );
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- set by our own nonce-verified redirects.
         $notice  = sanitize_key( $_GET['notice'] ?? '' );
@@ -729,7 +730,7 @@ final class AdminPage
     private function viewDashboard(): void
     {
         $summary  = UsageTracker::getSummary();
-        $progress = $this->setupProgress();
+        $progress = $this->setupProgress( $summary );
         $connected = (int) $summary['total'] > 0;
         ?>
         <?php $this->whatsNewCard(); ?>

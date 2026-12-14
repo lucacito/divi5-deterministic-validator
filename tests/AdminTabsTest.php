@@ -77,12 +77,12 @@ final class AdminTabsTest extends TestCase
         $this->assertStringContainsString('<span class="screen-reader-text">not connected yet</span>', $off);
     }
 
-    public function testRenderRoutesConnectAndPassesTheUsageTotal(): void
+    public function testRenderRoutesConnectAndDecidesTheDefaultTabWithTheCheapProbe(): void
     {
         $php = $this->src('src/AdminPage.php');
         $this->assertSame(1, substr_count($php, "case 'connect':"));
         $this->assertStringContainsString('ConnectScreen::render( ConnectScreen::context() )', $php);
-        $this->assertMatchesRegularExpression("/UsageTracker::getSummary\(\);\s+\\\$connected = \(int\) \\\$summary\['total'\] > 0;/", $php);
+        $this->assertMatchesRegularExpression('/\\$connected\s*=\s*self::everConnected\(\);/', $php);
         $this->assertStringContainsString('self::defaultTab(', $php);
     }
 

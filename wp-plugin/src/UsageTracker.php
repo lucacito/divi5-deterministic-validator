@@ -128,6 +128,23 @@ final class UsageTracker
     // Queries for admin view
     // ---------------------------------------------------------------
 
+    /**
+     * Whether any request has ever been recorded: one row probe, cheap on a table that is never pruned.
+     * False for an empty or missing table (wpdb answers null on an error).
+     */
+    public static function hasAny(): bool
+    {
+        global $wpdb;
+        $table = self::tableName();
+
+        // Table name from $wpdb->prefix (trusted); no user input in the query.
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $one = $wpdb->get_var( "SELECT 1 FROM {$table} LIMIT 1" );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+        return null !== $one && false !== $one && '' !== (string) $one;
+    }
+
     public static function getSummary(): array
     {
         global $wpdb;
