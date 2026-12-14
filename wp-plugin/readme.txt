@@ -63,7 +63,7 @@ What to expect: your assistant, not the plugin, looks at the picture or reads th
 
 = How it works (in plain words) =
 
-1. Open the Connect tab and choose your AI assistant. Claude signs in with one address and no key; the others use a key you copy and paste. It takes about two minutes.
+1. Open the Connect tab and choose your assistant. Claude and ChatGPT sign in with one address and no key; the others use a key you copy and paste. About two minutes.
 2. Tell it what you want in plain English, for example "change the phone number on the Contact page" or "build me a landing page for my dental clinic".
 3. The built-in guides and section patterns steer the AI, using your Media Library images when it can.
 4. A checker tests the page against fixed rules before it is saved. A broken change is refused with the reason; a good one is saved and can be undone.
@@ -194,7 +194,7 @@ The AI can make mistakes, but a broken page is never saved by an AI edit. The ch
 
 = Is the API key safe? =
 
-The key is a long random code stored in your WordPress database and shown only to administrators on the plugin's Settings screen. Keep it private, like a password. You can make a new one at any time with the Regenerate button, which stops the old one from working.
+The key is a long random code stored in your WordPress database and shown only to administrators on the plugin's Connect and Settings screens. Keep it private, like a password. You can make a new one any time with the Regenerate button, which stops the old one from working.
 
 = Is it dangerous to let AI edit my site? Is there an approval step? =
 

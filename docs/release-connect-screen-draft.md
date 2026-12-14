@@ -9,7 +9,7 @@ A new first tab, **Connect**, where a person picks an assistant (Claude, ChatGPT
 * New: the Connect tab. Choose your assistant (Claude, ChatGPT, Claude Code, Cursor, VS Code or Gemini) and follow three steps. For Claude on a public https site there is nothing to install and no key to copy: turn on sign-in, paste one address into Claude and press Allow.
 * New: the Connect tab tells you when your assistant has signed in and when its first request has arrived, without reloading the page. It opens first until your assistant has made its first request.
 * Improved: Test connection is now on the Connect tab. The Settings tab keeps your API key and the sign-in switch.
-* Improved: the Claude Code choice shows the command with your own address and key already filled in.
+* New: the Claude Code choice shows the command with your own address and key already filled in.
 
 ## Proposed upgrade notice (`= 4.21.0 =`)
 Adds a Connect tab that walks you through connecting Claude, ChatGPT, Claude Code, Cursor, VS Code or Gemini, and shows when your assistant is connected. Test connection moved there. Nothing changes unless you use it; sign-in stays off until you turn it on.
