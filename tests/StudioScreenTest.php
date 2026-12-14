@@ -140,13 +140,13 @@ class StudioScreenTest extends TestCase
     public function testTheTabIsRegisteredOnce(): void
     {
         $tabs = AdminPage::tabs( [] );
-        $this->assertSame( [ 'dashboard', 'features', 'studio', 'settings' ], array_keys( $tabs ), 'a core tab between Features and Settings' );
+        $this->assertSame( [ 'connect', 'dashboard', 'features', 'studio', 'settings' ], array_keys( $tabs ), 'a core tab between Features and Settings' );
         $this->assertSame( 'Lab', $tabs['studio'] );
 
         // An add-on cannot take the slug or add it a second time.
         $GLOBALS['__wp_filters']['jhmg_aied_admin_tabs'][] = static fn ( $t ) => $t + [ 'studio' => 'Hijack', 'extra' => 'Extra' ];
         $withExtra = AdminPage::tabs( apply_filters( 'jhmg_aied_admin_tabs', [] ) );
-        $this->assertSame( [ 'dashboard', 'features', 'studio', 'settings', 'extra' ], array_keys( $withExtra ) );
+        $this->assertSame( [ 'connect', 'dashboard', 'features', 'studio', 'settings', 'extra' ], array_keys( $withExtra ) );
         $this->assertSame( 'Lab', $withExtra['studio'] );
 
         $php = $this->src( 'src/AdminPage.php' );

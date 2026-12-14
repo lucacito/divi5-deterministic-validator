@@ -9,8 +9,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * The "Claude on the web" card on the Settings screen: the owner's switch for the OAuth sign-in, the address to
- * paste into claude.ai, and the list of connected apps with a Revoke button. Handlers need manage_options and a nonce.
+ * The sign-in card on the Settings screen: the owner's switch for the OAuth sign-in, the address, and the list of
+ * connected apps with a Revoke button. The Connect tab has its own button for the same handler and sends the person back there. Handlers need manage_options and a nonce.
  */
 final class OAuthAdmin
 {
@@ -109,12 +109,7 @@ final class OAuthAdmin
             <code class="aied-key" id="aied-oauth-url"><?php echo esc_html( $cfg->resource ); ?></code>
             <button type="button" class="button button-primary" data-copy="<?php echo esc_attr( $cfg->resource ); ?>"><?php esc_html_e( 'Copy', 'jhmg-ai-editor-for-divi-5' ); ?></button>
         </div>
-        <ol class="aied-steps">
-            <li><?php esc_html_e( 'In claude.ai open Customize → Connectors and choose “Add custom connector”. (On a Team or Enterprise plan an Owner adds it under Organization settings → Connectors.)', 'jhmg-ai-editor-for-divi-5' ); ?></li>
-            <li><?php esc_html_e( 'Paste the address above and leave the advanced settings alone.', 'jhmg-ai-editor-for-divi-5' ); ?></li>
-            <li><?php esc_html_e( 'Click Connect. This site opens: sign in if asked, then press Allow.', 'jhmg-ai-editor-for-divi-5' ); ?></li>
-            <li><?php esc_html_e( 'Ask Claude to list your Divi pages. If something fails, press “Test connection” above.', 'jhmg-ai-editor-for-divi-5' ); ?></li>
-        </ol>
+        <p><a href="<?php echo esc_url( add_query_arg( [ 'page' => self::PAGE, 'tab' => 'connect' ], admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'To add this site to Claude or ChatGPT, open Connect', 'jhmg-ai-editor-for-divi-5' ); ?></a></p>
         <?php
         $now  = time();
         $rows = self::rows(
@@ -182,9 +177,36 @@ final class OAuthAdmin
         check_admin_referer( $nonce );
     }
 
+    /** The tab a sign-in form returns to: `connect` only for the exact string, otherwise Settings. */
+    public static function returnTab( mixed $raw ): string
+    {
+        return 'connect' === $raw ? 'connect' : 'settings';
+    }
+
+    /**
+     * The query arguments of the page the handlers send the person back to. Pure: the raw form values are passed in.
+     * A return to Connect also keeps the assistant that was chosen there (anything unknown is Claude).
+     *
+     * @return array<string,string>
+     */
+    public static function backArgs( string $notice, mixed $rawTab, mixed $rawAssistant ): array
+    {
+        $tab  = self::returnTab( $rawTab );
+        $args = [ 'page' => self::PAGE, 'tab' => $tab, 'notice' => $notice ];
+        if ( 'connect' === $tab ) {
+            $args['assistant'] = ConnectScreen::assistant( $rawAssistant );
+        }
+
+        return $args;
+    }
+
     private static function back( string $notice ): never
     {
-        wp_safe_redirect( add_query_arg( [ 'page' => self::PAGE, 'tab' => 'settings', 'notice' => $notice ], admin_url( 'admin.php' ) ) );
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- every caller ran guard() first; the values are checked against fixed lists in backArgs().
+        $tab       = isset( $_POST['return_tab'] ) && is_string( $_POST['return_tab'] ) ? sanitize_text_field( wp_unslash( $_POST['return_tab'] ) ) : null;
+        $assistant = isset( $_POST['assistant'] ) && is_string( $_POST['assistant'] ) ? sanitize_text_field( wp_unslash( $_POST['assistant'] ) ) : null;
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
+        wp_safe_redirect( add_query_arg( self::backArgs( $notice, $tab, $assistant ), admin_url( 'admin.php' ) ) );
         exit;
     }
 }

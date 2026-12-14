@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Turns what the Settings screen's "Test connection" button observed in the browser, plus a few facts the
+ * Turns what the Connect screen's "Test connection" button observed in the browser, plus a few facts the
  * server knows, into plain-English findings. Pure: no WordPress calls except the translation functions.
  *
  * The browser sends only small facts per probe (status, content type, the `code` of a WordPress error body,

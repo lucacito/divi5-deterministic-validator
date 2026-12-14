@@ -11,7 +11,7 @@ require_once __DIR__ . '/ExtensionGuard.php';
 
 /**
  * Top-level admin experience — a guided, outcome-focused app:
- * Dashboard · Features · Lab · Settings (one menu item, internal views).
+ * Connect · Dashboard · Features · Lab · Settings (one menu item, internal views).
  */
 final class AdminPage
 {
@@ -63,7 +63,7 @@ final class AdminPage
         wp_enqueue_style('ai-editor-divi5-admin', plugin_dir_url(AI_EDITOR_DIVI5_FILE) . 'assets/admin.css', [], AI_EDITOR_DIVI5_VERSION);
         wp_enqueue_script('ai-editor-divi5-admin', plugin_dir_url(AI_EDITOR_DIVI5_FILE) . 'assets/admin.js', [], AI_EDITOR_DIVI5_VERSION, true);
 
-        // The Settings screen's "Test connection" button: the probes run in the browser (the plugin may not make
+        // The Connect screen's "Test connection" button: the probes run in the browser (the plugin may not make
         // HTTP requests itself) and only small facts come back to handleDiagnose() for the plain-English verdict.
         wp_localize_script(
             'ai-editor-divi5-admin',
@@ -92,7 +92,7 @@ final class AdminPage
     }
 
     /** The core tab slugs, in order. An add-on can add tabs after them but never take one of these. */
-    private const CORE_TABS = [ 'dashboard', 'features', 'studio', 'settings' ];
+    private const CORE_TABS = [ 'connect', 'dashboard', 'features', 'studio', 'settings' ];
 
     /**
      * The tabs of the screen (slug => label): the core tabs, then whatever the extension filter added and the guard allows.
@@ -102,6 +102,7 @@ final class AdminPage
     public static function tabs( mixed $filtered ): array
     {
         $tabs = [
+            'connect'   => __( 'Connect', 'jhmg-ai-editor-for-divi-5' ),
             'dashboard' => __( 'Dashboard', 'jhmg-ai-editor-for-divi-5' ),
             'features'  => __( 'Features', 'jhmg-ai-editor-for-divi-5' ),
             'studio'    => __( 'Lab', 'jhmg-ai-editor-for-divi-5' ),
@@ -114,14 +115,33 @@ final class AdminPage
         return $tabs;
     }
 
-    /** @param list<string|int> $allowed the slugs that exist; anything else is the dashboard */
-    private static function currentTab( array $allowed ): string
+    /**
+     * The tab shown when the address names none (or an unknown one): Connect until an assistant has reached the site,
+     * the Dashboard afterwards.
+     */
+    public static function defaultTab( bool $everConnected ): string
+    {
+        return $everConnected ? 'dashboard' : 'connect';
+    }
+
+    /**
+     * @param list<string|int> $allowed the slugs that exist
+     * @param string $default what a missing or unknown tab becomes (see defaultTab())
+     */
+    public static function currentTab( array $allowed, string $default = 'dashboard' ): string
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only nav.
-        $raw = isset( $_GET['tab'] ) ? wp_unslash( $_GET['tab'] ) : 'dashboard'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized on the next line.
-        $tab = is_string( $raw ) ? sanitize_key( $raw ) : 'dashboard';
+        $raw = isset( $_GET['tab'] ) ? wp_unslash( $_GET['tab'] ) : $default; // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized on the next line.
+        $tab = is_string( $raw ) ? sanitize_key( $raw ) : $default;
 
-        return in_array( $tab, array_map( 'strval', $allowed ), true ) ? $tab : 'dashboard';
+        return in_array( $tab, array_map( 'strval', $allowed ), true ) ? $tab : $default;
+    }
+
+    /** The little status dot on the Connect tab: green once an assistant has reached the site, amber until then. */
+    public static function connectDot( bool $connected ): string
+    {
+        return '<span class="aied-nav__dot aied-nav__dot--' . ( $connected ? 'ok' : 'wait' ) . '" aria-hidden="true"></span>'
+            . '<span class="screen-reader-text">' . esc_html( $connected ? __( 'connected', 'jhmg-ai-editor-for-divi-5' ) : __( 'not connected yet', 'jhmg-ai-editor-for-divi-5' ) ) . '</span>';
     }
 
     // ---------------------------------------------------------------
@@ -467,151 +487,6 @@ final class AdminPage
         ];
     }
 
-    /**
-     * Renders the tabbed per-assistant connection UI. Panels are NOT server-hidden;
-     * admin.js hides inactive ones on load (progressive enhancement / no-JS fallback).
-     *
-     * @param array<string, array{transport:string, snippet:?string, format:?string, guide:?string, specUrl:?string, mcpUrl?:string}> $clients
-     */
-    public function connectCard( array $clients ): void
-    {
-        $tabs = [
-            'claude'  => __( 'Claude', 'jhmg-ai-editor-for-divi-5' ),
-            'cursor'  => __( 'Cursor', 'jhmg-ai-editor-for-divi-5' ),
-            'vscode'  => __( 'VS Code', 'jhmg-ai-editor-for-divi-5' ),
-            'gemini'  => __( 'Gemini', 'jhmg-ai-editor-for-divi-5' ),
-            'chatgpt' => __( 'ChatGPT', 'jhmg-ai-editor-for-divi-5' ),
-            'other'   => __( 'Other MCP client', 'jhmg-ai-editor-for-divi-5' ),
-        ];
-        ?>
-        <p class="aied-connect-reassure">
-            <strong><?php esc_html_e( 'MCP is an open standard', 'jhmg-ai-editor-for-divi-5' ); ?></strong> —
-            <?php esc_html_e( 'it works with any of these assistants. You don’t need a Claude account or subscription to use it.', 'jhmg-ai-editor-for-divi-5' ); ?>
-        </p>
-
-        <div class="aied-llm-tabs" role="tablist">
-            <?php $first = true; foreach ( $tabs as $id => $label ) : ?>
-                <button type="button"
-                        class="aied-llm-tab<?php echo $first ? ' aied-llm-tab--active' : ''; ?>"
-                        role="tab"
-                        id="aied-tab-<?php echo esc_attr( $id ); ?>"
-                        aria-controls="aied-panel-<?php echo esc_attr( $id ); ?>"
-                        aria-selected="<?php echo $first ? 'true' : 'false'; ?>"
-                        data-target="<?php echo esc_attr( $id ); ?>">
-                    <?php echo esc_html( $label ); ?>
-                </button>
-            <?php $first = false; endforeach; ?>
-        </div>
-
-        <?php foreach ( $tabs as $id => $label ) :
-            $client = $clients[ $id ] ?? [];
-            $guide  = $client['guide'] ?? null; ?>
-            <div class="aied-llm-panel" id="aied-panel-<?php echo esc_attr( $id ); ?>" role="tabpanel" aria-labelledby="aied-tab-<?php echo esc_attr( $id ); ?>" tabindex="0">
-                <?php $this->connectPanelBody( $id, $client ); ?>
-                <?php if ( $guide ) : ?>
-                    <a class="aied-guide-link" href="<?php echo esc_url( $guide ); ?>" target="_blank" rel="noopener noreferrer">
-                        <?php esc_html_e( 'Full step-by-step guide →', 'jhmg-ai-editor-for-divi-5' ); ?>
-                    </a>
-                <?php endif; ?>
-            </div>
-        <?php endforeach; ?>
-
-        <p class="aied-note aied-local-note">
-            <strong><?php esc_html_e( 'Using a local site (localhost, .local, .test)?', 'jhmg-ai-editor-for-divi-5' ); ?></strong>
-            <?php esc_html_e( 'Assistants that run on your own computer (Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI) should be able to reach it: use the exact http:// address your local site shows, and the Settings → Permalinks option must not be “Plain”. If Claude Desktop refuses a plain http:// address (for example a .local or .test one), add', 'jhmg-ai-editor-for-divi-5' ); ?>
-            <code>"--allow-http"</code>
-            <?php esc_html_e( 'to the args list. ChatGPT and other cloud-hosted assistants cannot reach a local site: they need a public https:// address.', 'jhmg-ai-editor-for-divi-5' ); ?>
-        </p>
-        <?php
-    }
-
-    /** Renders the per-client steps + snippet (MCP), or the connector steps (ChatGPT). */
-    private function connectPanelBody( string $id, array $client ): void
-    {
-        // ChatGPT: a custom MCP connector that signs in with OAuth (an API key cannot be sent), plus the legacy Action.
-        if ( ( $client['transport'] ?? '' ) === 'connector' ) {
-            $mcpUrl = (string) ( $client['mcpUrl'] ?? '' );
-            ?>
-            <p class="aied-note"><strong><?php esc_html_e( 'ChatGPT connects with a sign-in, not with the API key.', 'jhmg-ai-editor-for-divi-5' ); ?></strong></p>
-            <ol class="aied-steps">
-                <li><?php esc_html_e( 'On this page, turn on the sign-in for Claude and ChatGPT (the card further down). It is off until you do.', 'jhmg-ai-editor-for-divi-5' ); ?></li>
-                <li><?php esc_html_e( 'In ChatGPT, open Settings and turn on Developer mode (it sits with the apps or connectors settings; ChatGPT renames these menus from time to time).', 'jhmg-ai-editor-for-divi-5' ); ?></li>
-                <li>
-                    <?php esc_html_e( 'Add a custom connector (an MCP server) and paste this address:', 'jhmg-ai-editor-for-divi-5' ); ?>
-                    <span class="aied-spec-url-row">
-                        <code class="aied-spec-url"><?php echo esc_html( $mcpUrl ); ?></code>
-                        <button type="button" class="button aied-copy-inline" data-copy="<?php echo esc_attr( $mcpUrl ); ?>"><?php esc_html_e( 'Copy', 'jhmg-ai-editor-for-divi-5' ); ?></button>
-                    </span>
-                </li>
-                <li><?php esc_html_e( 'Choose OAuth as the sign-in and leave any client ID and secret empty. Click Connect: this site opens, sign in if asked, then press Allow.', 'jhmg-ai-editor-for-divi-5' ); ?></li>
-                <li><?php esc_html_e( 'Ask ChatGPT to list your Divi pages. If something fails, press “Test connection” above.', 'jhmg-ai-editor-for-divi-5' ); ?></li>
-            </ol>
-            <p class="aied-merge-warn"><?php esc_html_e( 'Needs a public https address: ChatGPT calls your site from OpenAI’s servers, so a local or http-only site will not work. Custom connectors also need a paid ChatGPT plan with Developer mode. We have followed OpenAI’s published requirements but have not yet confirmed this route with a real ChatGPT account. If it does not work for you, please tell us on the plugin’s support forum.', 'jhmg-ai-editor-for-divi-5' ); ?></p>
-            <details class="aied-legacy-route">
-                <summary><?php esc_html_e( 'Older route: a custom GPT with an Action (OpenAI is retiring custom GPTs)', 'jhmg-ai-editor-for-divi-5' ); ?></summary>
-                <p class="aied-muted"><?php esc_html_e( 'OpenAI has announced it is retiring custom GPTs and their Actions (reported for 11 December 2026). A GPT you already built keeps working until then, but Actions do not carry over to the new plugins, so use the connector above for anything new.', 'jhmg-ai-editor-for-divi-5' ); ?></p>
-                <ol class="aied-steps">
-                    <li><?php esc_html_e( 'In ChatGPT, go to Explore GPTs → Create (or My GPTs → Create a GPT).', 'jhmg-ai-editor-for-divi-5' ); ?></li>
-                    <li><?php esc_html_e( 'Under Actions, click “Create new action”, then “Import from URL”.', 'jhmg-ai-editor-for-divi-5' ); ?></li>
-                    <li>
-                        <?php esc_html_e( 'Import from this OpenAPI spec URL (copy the whole thing):', 'jhmg-ai-editor-for-divi-5' ); ?>
-                        <span class="aied-spec-url-row">
-                            <code class="aied-spec-url"><?php echo esc_html( (string) ( $client['specUrl'] ?? '' ) ); ?></code>
-                            <button type="button" class="button aied-copy-inline" data-copy="<?php echo esc_attr( (string) ( $client['specUrl'] ?? '' ) ); ?>"><?php esc_html_e( 'Copy', 'jhmg-ai-editor-for-divi-5' ); ?></button>
-                        </span>
-                    </li>
-                    <li><?php esc_html_e( 'Set Authentication to API Key, type Bearer, and paste the API key shown above.', 'jhmg-ai-editor-for-divi-5' ); ?></li>
-                </ol>
-                <p class="aied-merge-warn"><?php esc_html_e( 'The Action offers fewer tools than the connector and needs a paid ChatGPT plan and a public https address.', 'jhmg-ai-editor-for-divi-5' ); ?></p>
-            </details>
-            <?php
-            return;
-        }
-
-        // MCP clients: per-client destination steps, then the snippet + merge warning.
-        $steps = $this->mcpSteps( $id );
-        ?>
-        <ol class="aied-steps"><?php foreach ( $steps as $step ) {
-            // Each step is escaped text that may contain inline <code> spans; wp_kses keeps only those.
-            echo '<li>' . wp_kses( $step, [ 'code' => [] ] ) . '</li>';
-        } ?></ol>
-        <?php if ( ! empty( $client['snippet'] ) ) : ?>
-            <div class="aied-snippet-wrap">
-                <pre class="aied-snippet" id="snippet-<?php echo esc_attr( $id ); ?>"><?php echo esc_html( (string) $client['snippet'] ); ?></pre>
-                <button class="button button-primary aied-copy-btn" data-target="snippet-<?php echo esc_attr( $id ); ?>"><?php esc_html_e( 'Copy', 'jhmg-ai-editor-for-divi-5' ); ?></button>
-            </div>
-            <?php if ( ( $client['format'] ?? 'json' ) === 'json' ) : ?>
-                <p class="aied-merge-warn"><?php esc_html_e( 'Already have MCP servers configured? Paste only the inner "ai-editor-divi5": { … } entry into your existing list — not the whole snippet — or it will not load.', 'jhmg-ai-editor-for-divi-5' ); ?></p>
-            <?php endif; ?>
-        <?php endif;
-        if ( $id === 'claude' ) : ?>
-            <p class="aied-note"><strong><?php esc_html_e( 'Error on Mac or Windows when connecting Claude Desktop?', 'jhmg-ai-editor-for-divi-5' ); ?></strong>
-                <?php esc_html_e( 'If you see “spawn npx ENOENT”, “npx: command not found” or the server will not start, Node.js is missing. Install the LTS version from nodejs.org, then fully quit Claude Desktop (Cmd+Q on Mac) and open it again. If it still cannot find npx, run', 'jhmg-ai-editor-for-divi-5' ); ?>
-                <code>which npx</code>
-                <?php esc_html_e( '(Mac) or', 'jhmg-ai-editor-for-divi-5' ); ?>
-                <code>where npx</code>
-                <?php esc_html_e( '(Windows) in a terminal and put that full path in place of "npx" in the snippet.', 'jhmg-ai-editor-for-divi-5' ); ?>
-            </p>
-        <?php endif;
-    }
-
-    /**
-     * Per-client "where does it go" steps for the old Settings card (removed with it). The strings live in
-     * ConnectScreen::clientSteps(); the old card adds the Claude Code line, which the Connect screen gives its own choice.
-     *
-     * @return list<string>
-     */
-    private function mcpSteps( string $id ): array
-    {
-        $steps = ConnectScreen::clientSteps( $id );
-        if ( 'claude' === $id ) {
-            $steps[] = esc_html__( 'Prefer Claude Code (CLI)? Run:', 'jhmg-ai-editor-for-divi-5' ) . ' '
-                . '<code>' . esc_html( 'claude mcp add --transport http ai-editor-divi5 <MCP-URL> --header "Authorization: Bearer <KEY>"' ) . '</code>';
-        }
-
-        return $steps;
-    }
-
     // ---------------------------------------------------------------
     // Render shell
     // ---------------------------------------------------------------
@@ -625,7 +500,9 @@ final class AdminPage
         $filtered = apply_filters( 'jhmg_aied_admin_tabs', [] );
         $extra    = ExtensionGuard::tabs( $filtered, self::CORE_TABS );
         $tabs     = self::tabs( $filtered );
-        $tab      = self::currentTab( array_keys( $tabs ) );
+        $summary  = UsageTracker::getSummary();
+        $connected = (int) $summary['total'] > 0;
+        $tab      = self::currentTab( array_keys( $tabs ), self::defaultTab( $connected ) );
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- set by our own nonce-verified redirects.
         $notice  = sanitize_key( $_GET['notice'] ?? '' );
         ?>
@@ -645,6 +522,7 @@ final class AdminPage
                     $url = add_query_arg(['page' => self::SLUG, 'tab' => $slug], admin_url('admin.php')); ?>
                     <a href="<?php echo esc_url( $url ); ?>" class="aied-nav__item <?php echo $tab === (string) $slug ? 'is-active' : ''; ?>">
                         <?php echo esc_html( $tlabel ); ?>
+                        <?php if ( 'connect' === (string) $slug ) { echo wp_kses( self::connectDot( $connected ), [ 'span' => [ 'class' => [], 'aria-hidden' => [] ] ] ); } ?>
                     </a>
                 <?php endforeach; ?>
             </nav>
@@ -655,6 +533,7 @@ final class AdminPage
             <div class="aied-view">
                 <?php
                 switch ( $tab ) {
+                    case 'connect': ConnectScreen::render( ConnectScreen::context() ); break;
                     case 'features': $this->viewFeatures(); break;
                     case 'studio': StudioScreen::render(); break;
                     case 'settings': $this->viewSettings(); break;
@@ -687,8 +566,8 @@ final class AdminPage
             'suggestion_approved' => __( 'Approved and saved. You can undo it from Recent AI edits below.', 'jhmg-ai-editor-for-divi-5' ),
             'suggestion_rejected' => __( 'Rejected. The page was not changed.', 'jhmg-ai-editor-for-divi-5' ),
             'history_sources_saved' => __( 'Undo history settings saved.', 'jhmg-ai-editor-for-divi-5' ),
-            'oauth_on'           => __( 'Sign-in for Claude is on. Follow the steps below to add this site to claude.ai.', 'jhmg-ai-editor-for-divi-5' ),
-            'oauth_off'          => __( 'Sign-in for Claude is off, and every connected app was disconnected.', 'jhmg-ai-editor-for-divi-5' ),
+            'oauth_on'           => __( 'Sign-in is on.', 'jhmg-ai-editor-for-divi-5' ),
+            'oauth_off'          => __( 'Sign-in is off, and every connected app was disconnected.', 'jhmg-ai-editor-for-divi-5' ),
             'oauth_revoked'      => __( 'The app was disconnected.', 'jhmg-ai-editor-for-divi-5' ),
             'version_restored'   => __( 'Previous version restored. The version it replaced was saved too, so you can undo this.', 'jhmg-ai-editor-for-divi-5' ),
         ];
@@ -837,7 +716,7 @@ final class AdminPage
                     <span class="aied-eyebrow"><?php esc_html_e( 'Start here', 'jhmg-ai-editor-for-divi-5' ); ?></span>
                     <h2><?php esc_html_e( 'Connect your AI assistant', 'jhmg-ai-editor-for-divi-5' ); ?></h2>
                     <p><?php esc_html_e( 'Paste one config into Claude, Cursor, VS Code, Gemini, or ChatGPT — then edit your site in plain English.', 'jhmg-ai-editor-for-divi-5' ); ?></p>
-                    <a class="button button-primary button-hero" href="<?php echo esc_url( add_query_arg(['page' => self::SLUG, 'tab' => 'settings'], admin_url('admin.php')) ); ?>">
+                    <a class="button button-primary button-hero" href="<?php echo esc_url( add_query_arg(['page' => self::SLUG, 'tab' => 'connect'], admin_url('admin.php')) ); ?>">
                         <?php esc_html_e( 'Connect now', 'jhmg-ai-editor-for-divi-5' ); ?>
                     </a>
                 <?php else : ?>
@@ -1259,7 +1138,7 @@ final class AdminPage
     }
 
     /**
-     * One truthful line for the Settings screen: has an AI assistant actually reached this site, and when. It reads the
+     * One truthful line for the Connect screen: has an AI assistant actually reached this site, and when. It reads the
      * usage log only, so it proves a request arrived (not merely that the endpoint answers in a browser).
      *
      * @param ?array{endpoint:string, client:string, age:int} $last the newest logged request, or null when there is none
@@ -1268,7 +1147,7 @@ final class AdminPage
     public static function lastRequestText( ?array $last, string $ago ): string
     {
         if ( null === $last ) {
-            return __( 'No request from an AI assistant has reached this site yet. Paste the setup below, then ask your assistant to list your Divi pages.', 'jhmg-ai-editor-for-divi-5' );
+            return __( 'No request from an AI assistant has reached this site yet. To set it up, open the Connect tab, then ask your assistant to list your Divi pages.', 'jhmg-ai-editor-for-divi-5' );
         }
 
         return sprintf(
@@ -1287,22 +1166,16 @@ final class AdminPage
         $keyUnusable = ! PageAccess::keyOwnerCanUse( ApiKey::getUserId(), 'user_can' );
         ?>
         <div class="aied-hello"><h1><?php esc_html_e( 'Settings', 'jhmg-ai-editor-for-divi-5' ); ?></h1>
-            <p><?php esc_html_e( 'Connect your AI assistant and manage your API key.', 'jhmg-ai-editor-for-divi-5' ); ?></p></div>
+            <p><?php esc_html_e( 'Your API key, sign-in and the rules for what your assistant may do.', 'jhmg-ai-editor-for-divi-5' ); ?></p></div>
 
         <?php if ( $keyUnusable ) : ?>
             <div class="notice notice-warning inline"><p><?php esc_html_e( 'The API key’s user can’t edit pages, so your AI assistant will be refused. Press “Regenerate” to create a key owned by you.', 'jhmg-ai-editor-for-divi-5' ); ?></p></div>
         <?php endif; ?>
 
-        <!-- Connection -->
+        <!-- API key -->
         <div class="aied-card">
-            <h3><?php esc_html_e( 'Connect your AI assistant', 'jhmg-ai-editor-for-divi-5' ); ?></h3>
+            <h3><?php esc_html_e( 'Your API key', 'jhmg-ai-editor-for-divi-5' ); ?></h3>
             <p class="aied-muted"><?php esc_html_e( 'Your API key authorizes your AI assistant to read and edit this site. Keep it private.', 'jhmg-ai-editor-for-divi-5' ); ?></p>
-            <?php $last = UsageTracker::lastRequest(); ?>
-            <p class="aied-last-request<?php echo null === $last ? '' : ' is-connected'; ?>"><?php echo esc_html( self::lastRequestText( $last, null === $last ? '' : human_time_diff( time() - $last['age'], time() ) ) ); ?></p>
-            <div class="aied-test-connection" id="aied-test-connection" hidden>
-                <button type="button" class="button" id="aied-test-connection-btn"><?php esc_html_e( 'Test connection', 'jhmg-ai-editor-for-divi-5' ); ?></button>
-                <div class="aied-test-result" id="aied-test-result" role="status" aria-live="polite" hidden></div>
-            </div>
             <div class="aied-key-row">
                 <code class="aied-key" id="aied-api-key" data-key="<?php echo esc_attr( $key ); ?>">••••••••••••••••••••••••</code>
                 <button type="button" class="button" id="aied-toggle-key"><?php esc_html_e( 'Show', 'jhmg-ai-editor-for-divi-5' ); ?></button>
@@ -1314,7 +1187,7 @@ final class AdminPage
                     <button type="submit" class="button aied-btn-danger"><?php esc_html_e( 'Regenerate', 'jhmg-ai-editor-for-divi-5' ); ?></button>
                 </form>
             </div>
-            <?php $this->connectCard( self::connectClients( rtrim( get_site_url(), '/' ), $key ) ); ?>
+            <p class="aied-muted"><a href="<?php echo esc_url( add_query_arg( [ 'page' => self::SLUG, 'tab' => 'connect' ], admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'To set up an assistant, open Connect', 'jhmg-ai-editor-for-divi-5' ); ?></a></p>
         </div>
 
         <?php $this->approvalCard(); ?>

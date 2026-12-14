@@ -13,7 +13,7 @@ require_once __DIR__ . '/../wp-plugin/src/AdminPage.php';
  * The Connect panel offers per-assistant setup. This locks the machine-readable
  * shape of each client's config (transport, snippet format, spec/guide URLs) so
  * a bad edit to one client's snippet can't silently ship. Copy/markup is covered
- * by ConnectCardRenderTest; this file is data only.
+ * by ConnectScreenTest; this file is data only.
  */
 class ConnectClientsTest extends TestCase
 {

@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Divi5Validator\Tests;
 
 use AiEditorDivi5\WP\AdminPage;
+use AiEditorDivi5\WP\ConnectScreen;
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__ . '/AdminFormShims.php';
 require_once __DIR__ . '/../wp-plugin/src/AdminPage.php';
+require_once __DIR__ . '/../wp-plugin/src/ConnectScreen.php';
 
 /** Admin markup hygiene a reviewer reads first: no inline handlers, no silenced escaping, no hosted-service wording. */
 class AdminMarkupTest extends TestCase
@@ -36,19 +39,32 @@ class AdminMarkupTest extends TestCase
     public function testConnectStepsAreEscapedNotSilenced(): void
     {
         $php = $this->src('src/AdminPage.php');
-        $this->assertStringContainsString("wp_kses( \$step, [ 'code' => [] ] )", $php);
-        $this->assertStringNotContainsString('OutputNotEscaped', $php, 'no escaping check is silenced in the admin page');
+        $this->assertStringContainsString("wp_kses( \$step, [ 'code' => [] ] )", $this->src('src/ConnectScreen.php'));
+        foreach (['src/AdminPage.php', 'src/ConnectScreen.php', 'src/OAuthAdmin.php'] as $f) {
+            $this->assertStringNotContainsString('OutputNotEscaped', $this->src($f), $f . ': no escaping check is silenced');
+        }
+        $this->assertStringNotContainsString('connectPanelBody', $php, 'the admin page renders no connect steps any more');
     }
 
     public function testStepTextIsUnchangedAndOnlyCodeSpansSurvive(): void
     {
         $html = (function (): string {
             ob_start();
-            ( new AdminPage() )->connectCard( AdminPage::connectClients('https://acme.example', 'sk-test-abc123') );
+            ConnectScreen::render([
+                'assistant' => 'cursor',
+                'clients'   => AdminPage::connectClients('https://acme.example', 'sk-test-abc123'),
+                'oauth_on'  => false,
+                'https'     => true,
+                'resource'  => 'https://acme.example/wp-json/ai-editor-divi5/v1/mcp',
+                'key'       => 'sk-test-abc123',
+                'last'      => null,
+                'baseline'  => ['row_id' => 0, 'row_ts' => 0, 'families' => []],
+                'self_url'  => 'https://acme.example/wp-admin/admin.php?page=ai-editor-divi5&tab=connect',
+            ]);
             return (string) ob_get_clean();
         })();
         $this->assertStringContainsString('<code>.cursor/mcp.json</code>', $html);
-        $this->assertStringContainsString('<code>claude mcp add --transport http ai-editor-divi5 &lt;MCP-URL&gt; --header &quot;Authorization: Bearer &lt;KEY&gt;&quot;</code>', $html);
+        $this->assertStringContainsString('claude mcp add --transport http ai-editor-divi5 https://acme.example/wp-json/ai-editor-divi5/v1/mcp --header &quot;Authorization: Bearer sk-test-abc123&quot;', $html);
         $this->assertStringNotContainsString('<script', $html);
     }
 
