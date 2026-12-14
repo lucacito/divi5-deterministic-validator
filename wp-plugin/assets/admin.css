@@ -158,10 +158,11 @@
 .aied-usage-table code { font-size: 12px; }
 
 /* ── Connect: shared bits (steps, snippets, warnings) ───── */
-.aied-connect-reassure {
+/* Two classes, so the card's own `.aied-card p` margin does not win and glue the box to the choices. */
+.aied-card .aied-connect-reassure {
     font-size: 13px; color: var(--aied-muted);
     background: #f3f4f9; border: 1px solid var(--aied-line); border-radius: 8px;
-    padding: 10px 12px; margin: 14px 0 12px;
+    padding: 10px 12px; margin: 14px 0 0;
 }
 .aied-connect-reassure strong { color: var(--aied-ink); }
 .aied-steps { margin: 8px 0 12px; padding-left: 20px; }
