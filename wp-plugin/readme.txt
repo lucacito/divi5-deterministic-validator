@@ -3,7 +3,7 @@ Contributors:      lucaslopvet
 Tags:              divi, divi 5, mcp, claude, chatgpt
 Requires at least: 6.0
 Tested up to:      7.2
-Stable tag:        4.20.0
+Stable tag:        4.21.0
 Requires PHP:      8.1
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -288,6 +288,12 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 
 == Changelog ==
 
+= 4.21.0 =
+* New: the Connect tab. Choose your assistant (Claude, ChatGPT, Claude Code, Cursor, VS Code or Gemini) and follow three steps. For Claude on a public https site there is nothing to install and no key to copy: turn on sign-in, paste one address into Claude and press Allow.
+* New: the Connect tab tells you when your assistant has signed in and when its first request has arrived, without reloading the page. It opens first until your assistant has made its first request.
+* Improved: Test connection is now on the Connect tab. The Settings tab keeps your API key and the sign-in switch.
+* New: the Claude Code choice shows the command with your own address and key already filled in.
+
 = 4.20.0 =
 * New: Locks. Name a section or block "LOCK: ..." in Divi's Layers panel and no change made through this plugin can alter or remove it. Rename the layer to release it. Changes made in the Divi builder itself are not stopped.
 * New: accessibility advice on every save, check and preview: skipped heading levels, empty headings, buttons and form fields without a label, images without alt text, unreadable colors. Advice only; it never blocks a save and is not a statement of compliance.
@@ -364,6 +370,9 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 Older releases (4.12.0 and earlier) are listed in the file changelog.txt, included with the plugin.
 
 == Upgrade Notice ==
+
+= 4.21.0 =
+Adds a Connect tab that walks you through connecting Claude, ChatGPT, Claude Code, Cursor, VS Code or Gemini, and shows when your assistant is connected. Test connection moved there. Nothing changes unless you use it; sign-in stays off until you turn it on.
 
 = 4.20.0 =
 Adds locks (name a layer LOCK to protect it), accessibility advice, a page_texts tool that rewrites only a page's words, an optional Suggestion mode, and a look made from your own pages. Not yet confirmed with every assistant. Nothing changes unless you use it.
