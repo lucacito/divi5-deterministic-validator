@@ -56,7 +56,44 @@ final class ConnectScreen
             'connectedSub'     => __( '%1$s ran %2$s a few seconds ago.', 'jhmg-ai-editor-for-divi-5' ),
             'unknownAssistant' => __( 'Your assistant', 'jhmg-ai-editor-for-divi-5' ),
             'stopped'          => __( 'Still nothing. Press Test connection.', 'jhmg-ai-editor-for-divi-5' ),
+            'expired'          => __( 'This page could not check any more. Reload it, or press Test connection.', 'jhmg-ai-editor-for-divi-5' ),
         ];
+    }
+
+    /** Handle of the script that switches panels and watches for the first request. */
+    public const HANDLE = 'ai-editor-divi5-connect';
+
+    /** Handle of its pure part (no DOM), tested by scripts/test-connect-ui.cjs. */
+    public const CORE_HANDLE = 'ai-editor-divi5-connect-core';
+
+    /** The poll's nonce action (checked by AdminPage::handleConnectStatus). */
+    public const NONCE_ACTION = 'ai_editor_divi5_connect_status';
+
+    /**
+     * The data the script needs: where to ask, the nonce and every word it writes. Plain data: the script writes it
+     * with textContent and never as markup. The baseline is not here: it sits on the status element, next to the state
+     * it belongs to.
+     *
+     * @return array<string,mixed>
+     */
+    public static function config(): array
+    {
+        return [
+            'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+            'nonce'   => wp_create_nonce( self::NONCE_ACTION ),
+            'i18n'    => self::statusTexts() + [
+                'dotConnected' => __( 'connected', 'jhmg-ai-editor-for-divi-5' ),
+            ],
+        ];
+    }
+
+    /** Loads the Connect screen's script (its pure part first) and hands it its data. Only the Connect tab calls this. */
+    public static function enqueue(): void
+    {
+        $base = plugin_dir_url( AI_EDITOR_DIVI5_FILE ) . 'assets/';
+        wp_enqueue_script( self::CORE_HANDLE, $base . 'connect-core.js', [], AI_EDITOR_DIVI5_VERSION, true );
+        wp_enqueue_script( self::HANDLE, $base . 'connect.js', [ self::CORE_HANDLE, 'ai-editor-divi5-admin' ], AI_EDITOR_DIVI5_VERSION, true );
+        wp_localize_script( self::HANDLE, 'aiedConnect', self::config() );
     }
 
     /**
@@ -434,7 +471,8 @@ final class ConnectScreen
         $texts = self::statusTexts();
         $last  = isset( $ctx['last'] ) && is_array( $ctx['last'] ) ? $ctx['last'] : null;
         if ( null === $last ) {
-            [ $state, $title, $line ] = [ 'waiting', $texts['waiting'], $texts['waitingSub'] ];
+            // The "this page checks every few seconds" line is true only while the script runs, so the script adds it.
+            [ $state, $title, $line ] = [ 'waiting', $texts['waiting'], '' ];
         } else {
             $age   = max( 0, (int) ( $last['age'] ?? 0 ) );
             $state = 'connected';

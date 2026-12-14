@@ -300,6 +300,7 @@ class StudioScreenTest extends TestCase
         $page = new AdminPage();
         foreach ( [ 'dashboard', 'features', 'settings', '' ] as $tab ) {
             $GLOBALS['__enqueued'] = [];
+            $GLOBALS['wpdb']       = new \Divi5Validator\Tests\Support\FakeUsageDb( 3 ); // no tab named: the default decides, which reads the usage count
             $_GET = '' === $tab ? [] : [ 'tab' => $tab ];
             $page->enqueueAssets( 'toplevel_page_ai-editor-divi5' );
             $this->assertArrayHasKey( 'ai-editor-divi5-admin', $GLOBALS['__enqueued']['script'], $tab );

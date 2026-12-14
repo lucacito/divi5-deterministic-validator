@@ -2,12 +2,19 @@
 (function () {
     'use strict';
 
+    // Words come from the server (translated); these are the English fallbacks.
+    var cfg = window.aiedAdminConfig;
+    var words = (cfg && cfg.i18n) || {};
+    function word(key, fallback) {
+        return typeof words[key] === 'string' && words[key] !== '' ? words[key] : fallback;
+    }
+
     // ── Copy to clipboard ──────────────────────────────────────────────
 
     function copyText(text, btn) {
         navigator.clipboard.writeText(text).then(function () {
             var orig = btn.textContent;
-            btn.textContent = 'Copied!';
+            btn.textContent = word('copied', 'Copied!');
             btn.classList.add('button-primary');
             setTimeout(function () {
                 btn.textContent = orig;
@@ -53,44 +60,7 @@
             revealed = !revealed;
             keyEl.textContent = revealed ? keyEl.dataset.key : '••••••••••••••••••••••••••••••••••••••••';
             keyEl.style.letterSpacing = revealed ? '0' : '2px';
-            toggleBtn.textContent = revealed ? 'Hide' : 'Show';
-        });
-    }
-
-    // ── LLM sub-tabs ──────────────────────────────────────────────────
-
-    var llmTabs = document.querySelectorAll('.aied-llm-tab');
-    llmTabs.forEach(function (tab) {
-        tab.addEventListener('click', function () {
-            var target = tab.dataset.target;
-
-            // Update tab active state
-            llmTabs.forEach(function (t) {
-                t.classList.remove('aied-llm-tab--active');
-                t.setAttribute('aria-selected', 'false');
-            });
-            tab.classList.add('aied-llm-tab--active');
-            tab.setAttribute('aria-selected', 'true');
-
-            // Show/hide panels
-            document.querySelectorAll('.aied-llm-panel').forEach(function (panel) {
-                panel.hidden = panel.id !== 'aied-panel-' + target;
-            });
-        });
-    });
-
-    // Initialise: activate the first tab and hide inactive panels on load.
-    // Progressive enhancement — with JS disabled, no panel is hidden, so all
-    // panels render stacked and remain usable.
-    if (llmTabs.length) {
-        var activeTab = document.querySelector('.aied-llm-tab--active') || llmTabs[0];
-        activeTab.classList.add('aied-llm-tab--active');
-        llmTabs.forEach(function (t) {
-            t.setAttribute('aria-selected', t === activeTab ? 'true' : 'false');
-        });
-        var activeId = 'aied-panel-' + activeTab.dataset.target;
-        document.querySelectorAll('.aied-llm-panel').forEach(function (panel) {
-            panel.hidden = panel.id !== activeId;
+            toggleBtn.textContent = revealed ? word('hide', 'Hide') : word('show', 'Show');
         });
     }
 
@@ -99,7 +69,6 @@
     // without the key, with the key, and the tool list. Only small facts are posted to the server for the
     // plain-English verdict: never the key and never a response body.
 
-    var cfg = window.aiedAdminConfig;
     var testWrap = document.getElementById('aied-test-connection');
     var testBtn = document.getElementById('aied-test-connection-btn');
     var testResult = document.getElementById('aied-test-result');

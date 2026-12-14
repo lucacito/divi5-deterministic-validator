@@ -77,6 +77,9 @@ final class AdminPage
                     ? [ 'asUrl' => rtrim( get_site_url(), '/' ) . '/.well-known/oauth-authorization-server', 'prmUrl' => OAuthRuntime::config()->resourceMetadataUrl ]
                     : null,
                 'i18n'    => [
+                    'copied'         => __( 'Copied!', 'jhmg-ai-editor-for-divi-5' ),
+                    'show'           => __( 'Show', 'jhmg-ai-editor-for-divi-5' ),
+                    'hide'           => __( 'Hide', 'jhmg-ai-editor-for-divi-5' ),
                     'testing'        => __( 'Testing…', 'jhmg-ai-editor-for-divi-5' ),
                     'testAgain'      => __( 'Test again', 'jhmg-ai-editor-for-divi-5' ),
                     'diagnoseFailed' => __( 'The test could not finish.', 'jhmg-ai-editor-for-divi-5' ),
@@ -84,6 +87,12 @@ final class AdminPage
                 ],
             ]
         );
+
+        // The Connect tab (the default until a request has been recorded) loads its own script and nothing else does.
+        $tabs = array_keys( self::tabs( apply_filters( 'jhmg_aied_admin_tabs', [] ) ) );
+        if ( self::isConnectTab( $tabs, [ self::class, 'everConnected' ] ) ) {
+            ConnectScreen::enqueue();
+        }
 
         // The Lab tab (internal name Studio) loads its own assets and nothing else does.
         if ( 'studio' === self::currentTab( self::CORE_TABS ) ) {
@@ -135,6 +144,29 @@ final class AdminPage
         $tab = is_string( $raw ) ? sanitize_key( $raw ) : $default;
 
         return in_array( $tab, array_map( 'strval', $allowed ), true ) ? $tab : $default;
+    }
+
+    /** Whether an assistant has ever reached the site: any recorded request (the Dashboard's own rule). */
+    public static function everConnected(): bool
+    {
+        return (int) UsageTracker::getSummary()['total'] > 0;
+    }
+
+    /**
+     * Whether this request shows the Connect tab: asked for by name, or no valid tab named and Connect is the default
+     * (no request ever recorded). `$everConnected` is only called when the address does not decide it.
+     *
+     * @param list<string|int> $allowed the slugs that exist
+     * @param callable():bool  $everConnected
+     */
+    public static function isConnectTab( array $allowed, callable $everConnected ): bool
+    {
+        $named = self::currentTab( $allowed, '' );
+        if ( '' !== $named ) {
+            return 'connect' === $named;
+        }
+
+        return 'connect' === self::defaultTab( (bool) $everConnected() );
     }
 
     /** The little status dot on the Connect tab: green once an assistant has reached the site, amber until then. */
