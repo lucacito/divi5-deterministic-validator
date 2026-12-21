@@ -180,6 +180,65 @@ class BodyConverterTest extends TestCase
         $this->assertSame( 'BODY_UNREADABLE', BodyConverter::forContainer( "<p>caf\xE9</p>", self::noImages() )['error'] );
     }
 
+    public function testSeparateDivLinesStayWordsApartForText(): void
+    {
+        // Review I1: "<div>" per line (what a mail or Word paste gives) was run together as "First line.Second line." with words_kept true.
+        $r = BodyConverter::forText( '<p>Fine.</p><div>Div line one.</div><div>Div line two.</div><span>a</span><span>b</span>' );
+        $this->assertTrue( $r['ok'], (string) $r['error'] );
+        $this->assertStringNotContainsString( 'one.Div', $r['html'] );
+        $this->assertStringNotContainsString( 'Div line one.Div line two.', $r['html'] );
+        $this->assertSame( 1, preg_match( '#Div line one\.\s*</p>#', $r['html'] ), $r['html'] );
+        $this->assertTrue( $r['words_kept'] );
+        $two = BodyConverter::forText( '<div>First line.</div><div>Second line.</div>' );
+        $this->assertSame( 2, substr_count( $two['html'], '<p>' ), $two['html'] );
+    }
+
+    public function testOrdinaryMailAndWordShapesKeepTheirWords(): void
+    {
+        foreach ( [
+            '<p>Line one<br>Line two<br/>Line three</p>',
+            '<div>Intro <b>bold</b> text<div>Nested block</div>tail words</div>',
+            '<table><tr><td>Cell a</td><td>Cell b</td></tr></table><p>After</p>',
+            '<blockquote>Quoted <em>words</em></blockquote><ul><li>One<ul><li>Inner</li></ul></li></ul>',
+            'Loose start<p>Para</p>loose end',
+            '<span>Only</span> <span>spans</span>',
+        ] as $html ) {
+            $r = BodyConverter::forText( $html );
+            $this->assertTrue( $r['ok'], $html . ' ' . (string) $r['error'] );
+            $this->assertTrue( $r['words_kept'], $html . ' => ' . $r['html'] );
+        }
+    }
+
+    public function testTheWordCheckSeesWordsRunTogether(): void
+    {
+        $this->assertFalse( BodyConverter::sameWordSequence( 'First line. Second line.', 'First line.Second line.' ) );
+        $this->assertTrue( BodyConverter::sameWordSequence( "First  line.\n Second\u{00A0}line.", 'First line. Second line.' ) );
+    }
+
+    public function testAnImageTokenInAltTextIsNotResolved(): void
+    {
+        // Review I2: client alt text "{{aied:image:...}}" was rewritten into a plugin URL.
+        $r = BodyConverter::forContainer( '<p>Words</p><img src="https://elsewhere.test/a.png" alt="{{aied:image:hero-abstract}} see">', self::noImages() );
+        $this->assertTrue( $r['ok'], (string) $r['error'] );
+        $img = self::attrsOf( $r['modules'], 'image' )[0];
+        $json = json_encode( $img );
+        $this->assertStringContainsString( '&#123;&#123;aied:image:hero-abstract', $json );
+        $this->assertStringNotContainsString( '.svg see', $json );
+        $this->assertNotEmpty( $r['images'] );
+        $this->assertFalse( $r['images'][0]['placed'] );
+    }
+
+    public function testBracketsInAWebAddressAreEncoded(): void
+    {
+        // Review I3: WordPress also runs shortcodes found in attribute values.
+        $r = BodyConverter::forContainer( '<p>x</p><a class="btn" href="https://x.test/[gallery]?a=[et_pb_section]">Buy</a>', self::noImages() );
+        $this->assertTrue( $r['ok'], (string) $r['error'] );
+        $this->assertStringContainsString( 'wp:divi/button', $r['modules'], 'the link must be a button for this to test linkUrl' );
+        $this->assertStringNotContainsString( '[gallery]', $r['modules'] );
+        $this->assertStringNotContainsString( '[et_pb_section]', $r['modules'] );
+        $this->assertStringContainsString( '%5Bgallery%5D', $r['modules'] );
+    }
+
     public function testSameWordsIgnoresWhitespaceButNotWords(): void
     {
         $this->assertTrue( BodyConverter::sameWords( "one  two\n three", 'one two three' ) );

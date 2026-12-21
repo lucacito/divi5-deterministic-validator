@@ -84,7 +84,7 @@ final class BodyConverter
             'error'      => null,
             'message'    => null,
             'html'       => $result,
-            'words_kept' => self::sameWords( self::sourceText( $body ), HtmlProse::plain( (string) preg_replace( '#</h[1-6]>#', ' ', $result ) ) ),
+            'words_kept' => self::sameWordSequence( self::sourceText( $body ), self::resultText( $result ) ),
             'images'     => $images,
             'notes'      => self::notes( $source['flagged'], $notes ),
         ];
@@ -155,6 +155,20 @@ final class BodyConverter
         return $strip( $a ) === $strip( $b );
     }
 
+    /** True when both texts hold the same words in the same order and no word was joined to or split from another (whitespace of any kind is one separator). */
+    public static function sameWordSequence( string $a, string $b ): bool
+    {
+        $words = static fn ( string $s ): array => preg_split( '/[\s\x{00A0}]+/u', trim( (string) preg_replace( '/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $s ) ), -1, PREG_SPLIT_NO_EMPTY ) ?: [];
+
+        return $words( $a ) === $words( $b );
+    }
+
+    /** The visible text of a text-module body, with a break at every block boundary. */
+    private static function resultText( string $html ): string
+    {
+        return HtmlProse::plain( (string) preg_replace( '#</?(?:h[1-6]|p|ul|ol|li|dl|dt|dd|blockquote|pre|table|tr|td|th|div|hr)\b[^>]*>|<br\s*/?>#i', ' ', $html ) );
+    }
+
     /** @return ?array{0:string,1:string} an error code and message, or null when the HTML can be tried */
     private static function precheck( string $html ): ?array
     {
@@ -194,6 +208,14 @@ final class BodyConverter
             $nav->parentNode?->removeChild( $nav );
         }
 
+        // A break at every block boundary, so text of two lines cannot read as one word.
+        foreach ( iterator_to_array( $clone->getElementsByTagName( '*' ) ) as $el ) {
+            if ( in_array( strtolower( $el->tagName ), [ 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'blockquote', 'pre', 'table', 'tr', 'td', 'th', 'div', 'section', 'article', 'main', 'header', 'footer', 'aside', 'figure', 'br', 'hr' ], true ) ) {
+                $el->parentNode?->insertBefore( $clone->ownerDocument->createTextNode( ' ' ), $el );
+                $el->parentNode?->insertBefore( $clone->ownerDocument->createTextNode( ' ' ), $el->nextSibling );
+            }
+        }
+
         return HtmlSource::collapse( $clone->textContent );
     }
 
@@ -205,17 +227,35 @@ final class BodyConverter
         return array_slice( array_values( array_unique( array_merge( $out, $notes ) ) ), 0, 20 );
     }
 
-    /** The prose of an element, with each heading kept as a heading (a first-level heading becomes second level: the post title is the h1). @param list<string> $notes */
+    /** Elements that start a new line of text: a text run inside or between them is its own paragraph. */
+    private const BLOCKS = [ 'p', 'ul', 'ol', 'dl', 'blockquote', 'pre', 'table', 'hr', 'div', 'section', 'article', 'main', 'header', 'footer', 'aside', 'figure', 'form', 'fieldset', 'address', 'details' ];
+
+    /**
+     * The prose of an element, with each heading kept as a heading (a first-level heading becomes second level: the post title is
+     * the h1) and each block-level wrapper (a div per line, as a mail or Word paste gives) kept as its own paragraph, so two lines
+     * are never run together. Loose inline content between blocks becomes a paragraph of its own.
+     *
+     * @param list<string> $notes
+     */
     private static function walk( \DOMNode $node, array &$notes ): string
     {
         $out = '';
+        $run = '';
+        $flush = static function () use ( &$out, &$run ): void {
+            if ( '' !== trim( HtmlProse::plain( $run ) ) ) {
+                $out .= '<p>' . trim( $run ) . '</p>';
+            }
+            $run = '';
+        };
         foreach ( $node->childNodes as $child ) {
             if ( $child instanceof \DOMText && '' === trim( (string) $child->nodeValue ) ) {
+                $run .= ' ';
                 continue;
             }
             if ( $child instanceof \DOMElement ) {
                 $tag = strtolower( $child->tagName );
                 if ( in_array( $tag, self::HEADINGS, true ) ) {
+                    $flush();
                     $inner = trim( HtmlProse::inner( $child, $notes ) );
                     if ( '' !== trim( wp_strip_all_tags( $inner ) ) ) {
                         $level = max( 2, (int) substr( $tag, 1 ) );
@@ -223,13 +263,25 @@ final class BodyConverter
                     }
                     continue;
                 }
+                if ( in_array( $tag, [ 'div', 'section', 'article', 'main', 'header', 'footer', 'aside', 'figure' ], true ) ) {
+                    $flush();
+                    $out .= self::walk( $child, $notes );
+                    continue;
+                }
+                if ( in_array( $tag, self::BLOCKS, true ) ) {
+                    $flush();
+                    $out .= HtmlProse::html( $child, $notes );
+                    continue;
+                }
                 if ( in_array( $tag, self::WRAPPERS, true ) && self::holdsHeading( $child ) ) {
+                    $flush();
                     $out .= self::walk( $child, $notes );
                     continue;
                 }
             }
-            $out .= HtmlProse::html( $child, $notes );
+            $run .= HtmlProse::html( $child, $notes );
         }
+        $flush();
 
         return $out;
     }
@@ -254,10 +306,10 @@ final class BodyConverter
         return str_replace( [ '{', '$', '[' ], [ '&#123;', '&#36;', '&#91;' ], $text );
     }
 
-    /** The same for a web address, which cannot carry an entity. */
+    /** The same for a web address, which cannot carry an entity (WordPress also runs [shortcodes] found in attribute values, so brackets are encoded too). */
     private static function inertUrl( string $url ): string
     {
-        return str_replace( [ '{', '}', '$' ], [ '%7B', '%7D', '%24' ], $url );
+        return str_replace( [ '{', '}', '$', '[', ']' ], [ '%7B', '%7D', '%24', '%5B', '%5D' ], $url );
     }
 
     /**
@@ -281,34 +333,36 @@ final class BodyConverter
                 $out[] = '<!-- wp:divi/' . $block . ' /-->';
                 continue;
             }
-            if ( 'image' === $block ) {
-                $json = self::resolveImages( $json );
-            }
             $attrs = BlockAttrs::decode( $json );
             if ( null === $attrs ) {
                 return null;
             }
-            $out[] = '<!-- wp:divi/' . $block . ' ' . DiviMarkup::attributes( (array) self::clean( $attrs, '' ) ) . ' /-->';
+            // Image placeholder tokens are the converter's own and sit in `src` only; a token in the client's alt text stays text.
+            $out[] = '<!-- wp:divi/' . $block . ' ' . DiviMarkup::attributes( (array) self::clean( $attrs, '', 'image' === $block ) ) . ' /-->';
         }
 
         return implode( "\n", $out );
     }
 
-    private static function resolveImages( string $json ): string
+    /** An image `src` value with the converter's placeholder token turned into this site's own pack picture. */
+    private static function resolveImage( string $value ): string
     {
         $base = defined( 'AI_EDITOR_DIVI5_FILE' ) && function_exists( 'plugins_url' ) ? plugins_url( 'assets/images/', AI_EDITOR_DIVI5_FILE ) : '';
 
         return ImageTokens::resolve(
-            $json,
+            $value,
             $base,
             null,
             function_exists( 'apply_filters' ) ? static fn ( ?string $u, string $t ): ?string => apply_filters( 'jhmg_aied_image_token', $u, $t ) : null
         );
     }
 
-    private static function clean( mixed $value, string $key ): mixed
+    private static function clean( mixed $value, string $key, bool $isImage = false ): mixed
     {
         if ( is_string( $value ) ) {
+            if ( 'src' === $key && $isImage ) {
+                return self::inertUrl( self::resolveImage( $value ) );
+            }
             if ( 'src' === $key || 'linkUrl' === $key ) {
                 return self::inertUrl( $value );
             }
@@ -316,11 +370,11 @@ final class BodyConverter
             return 'headingLevel' === $key && 'h1' === $value ? 'h2' : self::inert( $value );
         }
         if ( is_array( $value ) ) {
-            return array_map( static fn ( $v ) => self::clean( $v, $key ), $value );
+            return array_map( static fn ( $v ) => self::clean( $v, $key, $isImage ), $value );
         }
         if ( $value instanceof \stdClass ) {
             foreach ( get_object_vars( $value ) as $k => $v ) {
-                $value->{$k} = self::clean( $v, (string) $k );
+                $value->{$k} = self::clean( $v, (string) $k, $isImage );
             }
         }
 
