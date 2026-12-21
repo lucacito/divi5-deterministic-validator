@@ -145,6 +145,59 @@ final class UsageTracker
         return null !== $one && false !== $one && '' !== (string) $one;
     }
 
+    /**
+     * How many good requests (saved or read) each endpoint has recorded. One grouped query; an empty list when the
+     * table is missing or the query fails.
+     *
+     * @return array<string,int>
+     */
+    public static function endpointCounts(): array
+    {
+        global $wpdb;
+        if ( ! is_object( $wpdb ) || ! method_exists( $wpdb, 'get_results' ) ) {
+            return [];
+        }
+        $table = self::tableName();
+
+        // Table name from $wpdb->prefix (trusted); every other value is a static string literal — no user input.
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $rows = $wpdb->get_results( "SELECT endpoint, COUNT(*) AS n FROM {$table} WHERE result IN ('valid','read') GROUP BY endpoint", ARRAY_A );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+        $out = [];
+        foreach ( is_array( $rows ) ? $rows : [] as $row ) {
+            if ( is_array( $row ) && isset( $row['endpoint'] ) ) {
+                $out[ (string) $row['endpoint'] ] = (int) ( $row['n'] ?? 0 );
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * How many different pages the given endpoints have saved changes to. 0 when there is nothing to count or the
+     * query fails.
+     *
+     * @param list<string> $endpoints
+     */
+    public static function distinctPages( array $endpoints ): int
+    {
+        global $wpdb;
+        $endpoints = array_values( array_filter( $endpoints, 'is_string' ) );
+        if ( [] === $endpoints || ! is_object( $wpdb ) || ! method_exists( $wpdb, 'get_var' ) || ! method_exists( $wpdb, 'prepare' ) ) {
+            return 0;
+        }
+        $table        = self::tableName();
+        $placeholders = implode( ',', array_fill( 0, count( $endpoints ), '%s' ) );
+
+        // Table name from $wpdb->prefix (trusted); the endpoints are bound through prepare().
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        $count = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT page_id) FROM {$table} WHERE result = 'valid' AND page_id IS NOT NULL AND endpoint IN ({$placeholders})", ...$endpoints ) );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+
+        return is_numeric( $count ) ? max( 0, (int) $count ) : 0;
+    }
+
     public static function getSummary(): array
     {
         global $wpdb;
