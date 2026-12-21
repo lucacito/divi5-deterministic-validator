@@ -74,6 +74,19 @@ class FreeApiCompatTest extends TestCase
             [ $w . 'StudioStore', 'countFor', [ 'user' => 'int' ], 'int' ],
             [ $w . 'StudioStore', 'linked', [ 'user' => 'int', 'limit' => 'int' ], 'array' ],
             [ $w . 'StudioStore', 'delete', [ 'user' => 'int', 'id' => 'int' ], 'bool' ],
+            // create_post (Posts\*) converts the client's HTML and splices it into a library layout; PostSupport guards the tool.
+            [ $w . 'HtmlToDivi', 'convert', [ 'html' => 'string', 'options' => 'array', 'manifest' => '?array', 'isSiteImage' => '?callable', 'resolve' => '?callable' ], 'array' ],
+            [ $w . 'HtmlSource', 'parse', [ 'html' => 'string' ], 'array' ],
+            [ $w . 'HtmlSource', 'collapse', [ 's' => 'string' ], 'string' ],
+            [ $w . 'HtmlProse', 'html', [ 'node' => 'DOMNode', 'notes' => 'array' ], 'string' ],
+            [ $w . 'HtmlProse', 'inner', [ 'node' => 'DOMNode', 'notes' => 'array' ], 'string' ],
+            [ $w . 'HtmlProse', 'plain', [ 'html' => 'string' ], 'string' ],
+            [ $w . 'BlockAttrs', 'decode', [ 'json' => 'string' ], '?stdClass' ],
+            [ $w . 'DiviMarkup', 'attributes', [ 'attrs' => 'array' ], 'string' ],
+            [ $w . 'ImageTokens', 'resolve', [ 'text' => 'string', 'baseUrl' => 'string', 'manifest' => '?array', 'override' => '?callable' ], 'string' ],
+            [ $w . 'ImagePack', 'manifest', [ 'path' => '?string' ], 'array' ],
+            [ $w . 'LockedBlocks', 'isLockLabel', [ 'label' => 'string' ], 'bool' ],
+            [ $w . 'PageTitle', 'parse', [ 'args' => 'array', 'key' => 'string' ], 'array' ],
         ];
     }
 

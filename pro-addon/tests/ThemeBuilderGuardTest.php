@@ -72,6 +72,7 @@ class ThemeBuilderGuardTest extends TestCase
         $switch = [];
         $companion = [];
         $lab = [];
+        $posts = [];
         foreach ( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( self::root(), \FilesystemIterator::SKIP_DOTS ) ) as $file ) {
             if ( 'php' !== $file->getExtension() ) {
                 continue;
@@ -82,8 +83,11 @@ class ThemeBuilderGuardTest extends TestCase
                 $isSwitch = 'SwitchDesign.php' === $file->getFilename();
                 $isCompanion = str_contains( str_replace( '\\', '/', $file->getPath() ), '/src/Companion' ) || 'StrictModePanel.php' === $file->getFilename();
                 $isLab = str_contains( str_replace( '\\', '/', $file->getPath() ) . '/', '/src/Lab/' ) || in_array( $file->getFilename(), [ 'LabBriefKind.php', 'LabRestyle.php' ], true );
+                $isPosts = str_contains( str_replace( '\\', '/', $file->getPath() ) . '/', '/src/Posts/' ) || 'CreatePost.php' === $file->getFilename();
                 foreach ( $m[1] as $name ) {
-                    if ( $isLab ) {
+                    if ( $isPosts ) {
+                        $posts[ 'AiEditorDivi5\\WP\\' . $name ] = $file->getFilename();
+                    } elseif ( $isLab ) {
                         $lab[ 'AiEditorDivi5\\WP\\' . $name ] = $file->getFilename();
                     } elseif ( $isCompanion ) {
                         $companion[ 'AiEditorDivi5\\WP\\' . $name ] = $file->getFilename();
@@ -127,6 +131,13 @@ class ThemeBuilderGuardTest extends TestCase
         $this->assertNotSame( [], $lab, 'the scan found the Lab files' );
         foreach ( $lab as $class => $where ) {
             $this->assertContains( $class, [ ...\AiEditorDivi5\Pro\Compat::REQUIRED_CLASSES, ...\AiEditorDivi5\Pro\Lab\LabSupport::REQUIRED_CLASSES ], "{$where} references {$class}, which neither Compat::REQUIRED_CLASSES nor LabSupport::REQUIRED_CLASSES lists" );
+        }
+
+        // create_post (src/Posts, Tools/CreatePost.php) needs the free HTML converter and block helpers, which older free versions lack,
+        // so it is guarded per tool by PostSupport::unsupported() and listed in PostSupport::REQUIRED_CLASSES, never in Compat::REQUIRED_CLASSES.
+        $this->assertNotSame( [], $posts, 'the scan found the Posts files' );
+        foreach ( $posts as $class => $where ) {
+            $this->assertContains( $class, [ ...\AiEditorDivi5\Pro\Compat::REQUIRED_CLASSES, ...\AiEditorDivi5\Pro\Posts\PostSupport::REQUIRED_CLASSES ], "{$where} references {$class}, which neither Compat::REQUIRED_CLASSES nor PostSupport::REQUIRED_CLASSES lists" );
         }
 
         $this->assertNotSame( [], $switch, 'the scan found the switch tool' );

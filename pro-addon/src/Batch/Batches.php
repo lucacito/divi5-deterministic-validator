@@ -14,6 +14,8 @@ use AiEditorDivi5\Pro\Kinds\LabBriefKind;
 use AiEditorDivi5\Pro\Kinds\MenuKind;
 use AiEditorDivi5\Pro\Kinds\PageCreatedKind;
 use AiEditorDivi5\Pro\Kinds\PageTrashedKind;
+use AiEditorDivi5\Pro\Kinds\PostCreatedKind;
+use AiEditorDivi5\Pro\Kinds\PostTrashedKind;
 use AiEditorDivi5\Pro\Kinds\PostContentKind;
 use AiEditorDivi5\Pro\Kinds\PostMetaKind;
 use AiEditorDivi5\Pro\Kinds\PostStatusKind;
@@ -48,6 +50,8 @@ final class Batches
             new PostStatusKind(),
             new PageCreatedKind(),
             new PageTrashedKind(),
+            new PostCreatedKind(),
+            new PostTrashedKind(),
             new PostContentKind(),
             new ThemeLayoutKind(),
             new ThemeTemplateKind(),
