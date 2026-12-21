@@ -27,6 +27,7 @@ final class AdminPage
         add_action('admin_post_ai_editor_divi5_clear_usage',        [$this, 'handleClearUsage']);
         add_action('admin_post_ai_editor_divi5_restore_page',       [$this, 'handleRestorePage']);
         add_action('admin_post_ai_editor_divi5_dismiss_pro_card',   [$this, 'handleDismissProCard']);
+        add_action('admin_post_ai_editor_divi5_pro_card_later',     [$this, 'handleProCardLater']);
         add_action('admin_post_ai_editor_divi5_review_later',       [$this, 'handleReviewLater']);
         add_action('admin_post_ai_editor_divi5_review_done',        [$this, 'handleReviewDone']);
         add_action('admin_post_ai_editor_divi5_toggle_approval', [$this, 'handleToggleApproval']);
@@ -318,10 +319,21 @@ final class AdminPage
         $this->redirect('dashboard');
     }
 
+    /** "Don't ask again" on the add-on card: hidden for good, per user. */
     public function handleDismissProCard(): void
     {
         $this->guard('ai_editor_divi5_dismiss_pro_card'); // guard() verifies the nonce via check_admin_referer().
-        update_user_meta( get_current_user_id(), 'aied_pro_card_dismissed', 1 );
+        update_user_meta( get_current_user_id(), AddOnNote::META, AddOnNote::done() );
+        $this->redirect('dashboard');
+    }
+
+    /** "Maybe later" on the add-on card: hidden for AddOnNote::SNOOZE_DAYS, per user; remembers which text was put off. */
+    public function handleProCardLater(): void
+    {
+        $this->guard('ai_editor_divi5_pro_card_later');
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() verified the nonce just above.
+        $variant = isset( $_POST['variant'] ) && is_string( $_POST['variant'] ) ? sanitize_key( wp_unslash( $_POST['variant'] ) ) : '';
+        update_user_meta( get_current_user_id(), AddOnNote::META, AddOnNote::later( time(), AddOnNote::isVariant( $variant ) ? $variant : '' ) );
         $this->redirect('dashboard');
     }
 
@@ -841,25 +853,48 @@ final class AdminPage
     }
 
     /**
-     * The one Pro add-on notice: Dashboard only, dismissible per user, never re-shown once dismissed.
+     * The one Pro add-on notice: Dashboard only, dismissible per user. It has nine texts and shows the one that fits what
+     * the person has already done (AddOnNote picks it from AddOnSignals); "Maybe later" hides it for 30 days,
+     * "Don't ask again" for good. It is the only place in this plugin that names the Pro add-on.
      */
     private function proCard(): void
     {
-        if ( get_user_meta( get_current_user_id(), 'aied_pro_card_dismissed', true ) ) {
+        $uid     = get_current_user_id();
+        $state   = AddOnNote::stateFromMeta( get_user_meta( $uid, AddOnNote::META, true ), get_user_meta( $uid, AddOnNote::LEGACY_META, true ) );
+        $variant = AddOnNote::choose( AddOnSignals::gather(), $state, time() );
+        if ( null === $variant ) {
             return;
         }
+        $texts = [
+            'shop'       => [ __( 'Changing prices or products?', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can create products as drafts, edit existing ones, and change regular prices across a category or a filter. You see before and after first, and each change can be undone.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'fields'     => [ __( 'Filling in custom fields?', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can write custom field values for you, for field keys your site already uses, with a preview and undo.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'components' => [ __( 'Editing a Divi Component?', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can change an existing Component and shows you where it appears first. Undo is included.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'text'       => [ __( 'Same change on many pages?', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can find and replace text across your site in one previewed, undoable step.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'menu'       => [ __( 'Want a mega menu?', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can turn your header menu into a mega menu with 14 layouts, and you can edit the result in Divi.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'styles'     => [ __( 'Your colours and fonts', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can create and change global colours, variables and presets for you, with undo.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'edited'     => [ __( 'Several pages, one look', 'jhmg-ai-editor-for-divi-5' ), __( 'You\'ve edited several pages. The Pro add-on can move all of them to a new design in one step, with a preview first and undo afterwards.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'created'    => [ __( 'Building a whole site?', 'jhmg-ai-editor-for-divi-5' ), __( 'You\'ve created several pages. The Pro add-on can build a multi-page site as drafts you can review before anything goes live. Every step can be undone.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'default'    => [ __( 'Restyle a whole site in one step', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on switches a page, or up to 25 pages at once, to another design. You see a preview first, and every change can be undone. It can also build a multi-page site as drafts and add a mega menu to your header.', 'jhmg-ai-editor-for-divi-5' ) ],
+        ];
+        [ $title, $body ] = $texts[ $variant ];
         ?>
         <div class="aied-card aied-procard">
             <div class="aied-card__head">
-                <h3><?php esc_html_e( 'Want live stock photos?', 'jhmg-ai-editor-for-divi-5' ); ?></h3>
+                <h3><?php echo esc_html( $title ); ?></h3>
             </div>
-            <p class="aied-muted"><?php esc_html_e( 'JHMG AI Editor for Divi 5 includes a built-in image pack and reads your Media Library. A separate Pro add-on, coming later, will add live photo sourcing for each section.', 'jhmg-ai-editor-for-divi-5' ); ?></p>
+            <p class="aied-muted"><?php echo esc_html( $body ); ?></p>
             <div class="aied-procard__actions">
-                <a class="button" href="<?php echo esc_url( self::PRO_URL ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'About the Pro add-on', 'jhmg-ai-editor-for-divi-5' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'jhmg-ai-editor-for-divi-5' ); ?></span></a>
+                <a class="button" href="<?php echo esc_url( self::PRO_URL ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'See what the Pro add-on does', 'jhmg-ai-editor-for-divi-5' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'jhmg-ai-editor-for-divi-5' ); ?></span></a>
+                <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                    <input type="hidden" name="action" value="ai_editor_divi5_pro_card_later">
+                    <input type="hidden" name="variant" value="<?php echo esc_attr( $variant ); ?>">
+                    <?php wp_nonce_field( 'ai_editor_divi5_pro_card_later' ); ?>
+                    <button type="submit" class="button"><?php esc_html_e( 'Maybe later', 'jhmg-ai-editor-for-divi-5' ); ?></button>
+                </form>
                 <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
                     <input type="hidden" name="action" value="ai_editor_divi5_dismiss_pro_card">
                     <?php wp_nonce_field( 'ai_editor_divi5_dismiss_pro_card' ); ?>
-                    <button type="submit" class="button-link"><?php esc_html_e( 'Dismiss', 'jhmg-ai-editor-for-divi-5' ); ?></button>
+                    <button type="submit" class="button-link"><?php esc_html_e( 'Don\'t ask again', 'jhmg-ai-editor-for-divi-5' ); ?></button>
                 </form>
             </div>
         </div>

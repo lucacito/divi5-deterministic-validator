@@ -72,7 +72,7 @@
 .aied-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .aied-card--primary { border-color: #d8d6fb; background: linear-gradient(180deg, #fbfbff, #fff); }
 .aied-procard { margin-top: 16px; }
-.aied-procard__actions { display: flex; align-items: center; gap: 16px; }
+.aied-procard__actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .aied-procard__actions form { margin: 0; }
 .aied-review { margin-top: 16px; }
 .aied-review__actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
