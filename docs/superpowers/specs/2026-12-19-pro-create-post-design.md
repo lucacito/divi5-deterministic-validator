@@ -117,3 +117,24 @@ No marker, two markers, or a marker on any other block: refused with the exact r
 ## Left to the builder
 
 Exact tool description text, the layouts action's answer shape, size caps, token details (follow `switch_design`), whether `create_post` joins Suggestion mode (read `SuggestionGate`), the fixture content, and the live gate's script layout (follow `verify-pro-build-site`).
+
+## Outcome
+
+Built on branch `feat/pro-create-post` (Tasks 1-10 of `docs/superpowers/plans/2026-12-19-pro-create-post.md`), not merged, not released. The spike (Task 1) returned GO on Divi 5.20.1; evidence in `docs/create-post-evidence-5.20.1.md`.
+
+**What was built.** `create_post`, the 26th Pro tool (MCP and REST only): `layouts` and `create` actions, dry run plus single-use token, both marker kinds (text module and container), the splice by byte offsets with `words_kept` and `outside_unchanged` proofs, `LayoutGate`, read-back after saving, one undoable batch (`post_created` / `post_trashed` kinds), Suggestion mode left alone (draft-only tools are outside it). Units under `pro-addon/src/Posts/`, `Tools/CreatePost.php`, `Kinds/Post*Kind.php`.
+
+**Gate numbers.** Live gate `node scripts/verify-pro-create-post.cjs`: 61 PASS, 0 FAIL, twice in a row, cleanup proven. Pro suite and free suite counts: see the final run recorded in the branch's last commit message and the CLAUDE.md paragraph. `wp-plugin/src/EditTarget.php` still reads `ALLOWED_TYPES = [ 'page', 'project' ]`.
+
+**Deviations and calls** (the author's, marked so they can be changed):
+- The tool's token argument is `token`, as in `switch_design` (not `preview_token`).
+- The token's item map carries the layout's hash, so a layout edited between dry run and create gets its own message; the arguments hash does not include it.
+- A per-tool free-plugin guard (`PostSupport`) instead of widening `Compat::REQUIRED_CLASSES`: an older free plugin disables only this tool.
+- A post whose stored content differs from the planned content is deleted and refused.
+- `BodyConverter` writes `[` as `&#91;` too. The live gate found that `[et_pb_section]` in a client body ran as a Divi shortcode.
+- The live gate has no Make target (the owner's Makefile is not edited) and runs through a helper container that mounts the branch's code.
+- The title can be drawn twice: on the dev site the Theme Builder "All Posts" template shows the title and the layout's own Post Title module shows it again. The tool cannot know the owner's template, so it reports `layout_title_modules` and a note.
+
+**Not covered / limits.** v1 creates only. The person renames one Library layer to `BODY` once. Divi 4 format, a Component or no `BODY` layer is refused. Images outside the Media Library are placeholders (the gate had no uploaded picture, so only the placeholder path ran live). The Visual Builder opening the post is untested. No client has used it; only Divi 5.20.1 on the dev site was tested. The free `html_to_divi` probably has the same shortcode-in-text exposure (free plugin untouched).
+
+**Owner decisions left.** Release and Pro version bump; the Pro readme and divi5lab.com wording (never "compliant"); whether to extend to updating existing Posts; the client's real layout export.
