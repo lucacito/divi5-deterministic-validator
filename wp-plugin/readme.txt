@@ -3,7 +3,7 @@ Contributors:      lucaslopvet
 Tags:              divi, divi 5, mcp, claude, chatgpt
 Requires at least: 6.0
 Tested up to:      7.2
-Stable tag:        4.21.0
+Stable tag:        4.22.0
 Requires PHP:      8.1
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -288,6 +288,11 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 
 == Changelog ==
 
+= 4.22.0 =
+* Improved: the optional add-on card on the Dashboard now says something that fits what you have been doing, for example prices when you work on a shop, or pages when you have edited several. It is still the only place the add-on is mentioned.
+* New: the card has "Maybe later" (hidden for 30 days) and "Don't ask again". It is hidden for good once you choose that, and it is not shown at all when the add-on is installed.
+* Everything the card uses is read from this site's own activity log. Nothing is sent anywhere.
+
 = 4.21.0 =
 * New: the Connect tab. Choose your assistant (Claude, ChatGPT, Claude Code, Cursor, VS Code or Gemini) and follow three steps. For Claude on a public https site there is nothing to install and no key to copy: turn on sign-in, paste one address into Claude and press Allow.
 * New: the Connect tab tells you when your assistant has signed in and when its first request has arrived, without reloading the page. It opens first until your assistant has made its first request.
@@ -370,6 +375,9 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 Older releases (4.12.0 and earlier) are listed in the file changelog.txt, included with the plugin.
 
 == Upgrade Notice ==
+
+= 4.22.0 =
+The Dashboard card about the optional add-on now matches what you have been working on, and you can hide it for 30 days or for good. Nothing else changes.
 
 = 4.21.0 =
 Adds a Connect tab that walks you through connecting Claude, ChatGPT, Claude Code, Cursor, VS Code or Gemini, and shows when your assistant is connected. Test connection moved there. Nothing changes unless you use it; sign-in stays off until you turn it on.
