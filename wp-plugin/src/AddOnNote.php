@@ -39,13 +39,10 @@ final class AddOnNote
         if ( ! empty( $signals['active'] ) ) {
             return null;
         }
+        if ( self::hidden( $state, $now ) ) {
+            return null;
+        }
         $state = self::normalise( $state );
-        if ( self::STATUS_DONE === $state['status'] ) {
-            return null;
-        }
-        if ( self::STATUS_LATER === $state['status'] && $state['until'] > $now ) {
-            return null;
-        }
 
         $fits = [
             'shop'       => ! empty( $signals['shop'] ),
@@ -67,6 +64,19 @@ final class AddOnNote
         }
 
         return $matched[0];
+    }
+
+    /**
+     * Whether the person has put the card away ("Don't ask again", or "Maybe later" that has not run out). Answered from
+     * the stored value alone, so the caller can skip reading the usage log when it is true.
+     *
+     * @param mixed $state The stored user meta value.
+     */
+    public static function hidden( $state, int $now ): bool
+    {
+        $state = self::normalise( $state );
+
+        return self::STATUS_DONE === $state['status'] || ( self::STATUS_LATER === $state['status'] && $state['until'] > $now );
     }
 
     /** The value to store for "Maybe later". @return array{status:string,until:int,last:string} */

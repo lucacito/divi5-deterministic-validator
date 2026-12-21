@@ -861,20 +861,23 @@ final class AdminPage
     {
         $uid     = get_current_user_id();
         $state   = AddOnNote::stateFromMeta( get_user_meta( $uid, AddOnNote::META, true ), get_user_meta( $uid, AddOnNote::LEGACY_META, true ) );
+        if ( AddOnNote::hidden( $state, time() ) ) {
+            return; // Put away: the usage log is not read at all.
+        }
         $variant = AddOnNote::choose( AddOnSignals::gather(), $state, time() );
         if ( null === $variant ) {
             return;
         }
         $texts = [
-            'shop'       => [ __( 'Changing prices or products?', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can create products as drafts, edit existing ones, and change regular prices across a category or a filter. You see before and after first, and each change can be undone.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'shop'       => [ __( 'Changing prices or products?', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can create products as drafts, edit existing ones, and change regular prices across a category or a filter. You see before and after first, and recent changes can be undone.', 'jhmg-ai-editor-for-divi-5' ) ],
             'fields'     => [ __( 'Filling in custom fields?', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can write custom field values for you, for field keys your site already uses, with a preview and undo.', 'jhmg-ai-editor-for-divi-5' ) ],
             'components' => [ __( 'Editing a Divi Component?', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can change an existing Component and shows you where it appears first. Undo is included.', 'jhmg-ai-editor-for-divi-5' ) ],
             'text'       => [ __( 'Same change on many pages?', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can find and replace text across your site in one previewed, undoable step.', 'jhmg-ai-editor-for-divi-5' ) ],
             'menu'       => [ __( 'Want a mega menu?', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can turn your header menu into a mega menu with 14 layouts, and you can edit the result in Divi.', 'jhmg-ai-editor-for-divi-5' ) ],
             'styles'     => [ __( 'Your colours and fonts', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on can create and change global colours, variables and presets for you, with undo.', 'jhmg-ai-editor-for-divi-5' ) ],
-            'edited'     => [ __( 'Several pages, one look', 'jhmg-ai-editor-for-divi-5' ), __( 'You\'ve edited several pages. The Pro add-on can move all of them to a new design in one step, with a preview first and undo afterwards.', 'jhmg-ai-editor-for-divi-5' ) ],
-            'created'    => [ __( 'Building a whole site?', 'jhmg-ai-editor-for-divi-5' ), __( 'You\'ve created several pages. The Pro add-on can build a multi-page site as drafts you can review before anything goes live. Every step can be undone.', 'jhmg-ai-editor-for-divi-5' ) ],
-            'default'    => [ __( 'Restyle a whole site in one step', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on switches a page, or up to 25 pages at once, to another design. You see a preview first, and every change can be undone. It can also build a multi-page site as drafts and add a mega menu to your header.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'edited'     => [ __( 'Several pages, one look', 'jhmg-ai-editor-for-divi-5' ), __( 'You\'ve edited several pages. The Pro add-on can move all of them to a new design in one step, with a preview first. Recent changes can be undone.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'created'    => [ __( 'Building a whole site?', 'jhmg-ai-editor-for-divi-5' ), __( 'You\'ve created several pages. The Pro add-on can build a multi-page site as drafts you can review before anything goes live. Recent steps can be undone.', 'jhmg-ai-editor-for-divi-5' ) ],
+            'default'    => [ __( 'Restyle a whole site in one step', 'jhmg-ai-editor-for-divi-5' ), __( 'The Pro add-on switches a page, or up to 25 pages at once, to another design. You see a preview first, and recent changes can be undone. It can also build a multi-page site as drafts and add a mega menu to your header.', 'jhmg-ai-editor-for-divi-5' ) ],
         ];
         [ $title, $body ] = $texts[ $variant ];
         ?>

@@ -120,6 +120,15 @@ class AddOnNoteTest extends TestCase
         }
     }
 
+    public function testHiddenSaysWhetherTheCardIsPutAwayWithoutLookingAtTheSignals(): void
+    {
+        $this->assertFalse( AddOnNote::hidden( '', self::NOW ) );
+        $this->assertFalse( AddOnNote::hidden( AddOnNote::later( self::NOW, 'shop' ), self::NOW + 30 * 86400 + 1 ) );
+        $this->assertTrue( AddOnNote::hidden( AddOnNote::later( self::NOW, 'shop' ), self::NOW + 86400 ) );
+        $this->assertTrue( AddOnNote::hidden( AddOnNote::done(), self::NOW ) );
+        $this->assertTrue( AddOnNote::hidden( [ 'status' => 'done' ], self::NOW ), 'a raw stored value works too' );
+    }
+
     public function testNoWordProInTheClass(): void
     {
         $src = (string) file_get_contents( dirname( __DIR__ ) . '/wp-plugin/src/AddOnNote.php' );

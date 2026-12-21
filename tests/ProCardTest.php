@@ -60,15 +60,15 @@ class ProCardTest extends TestCase
 
     /** The nine approved texts: [variant => [title, body]]. */
     private const COPY = [
-        'shop'       => [ 'Changing prices or products?', 'The Pro add-on can create products as drafts, edit existing ones, and change regular prices across a category or a filter. You see before and after first, and each change can be undone.' ],
+        'shop'       => [ 'Changing prices or products?', 'The Pro add-on can create products as drafts, edit existing ones, and change regular prices across a category or a filter. You see before and after first, and recent changes can be undone.' ],
         'fields'     => [ 'Filling in custom fields?', 'The Pro add-on can write custom field values for you, for field keys your site already uses, with a preview and undo.' ],
         'components' => [ 'Editing a Divi Component?', 'The Pro add-on can change an existing Component and shows you where it appears first. Undo is included.' ],
         'text'       => [ 'Same change on many pages?', 'The Pro add-on can find and replace text across your site in one previewed, undoable step.' ],
         'menu'       => [ 'Want a mega menu?', 'The Pro add-on can turn your header menu into a mega menu with 14 layouts, and you can edit the result in Divi.' ],
         'styles'     => [ 'Your colours and fonts', 'The Pro add-on can create and change global colours, variables and presets for you, with undo.' ],
-        'edited'     => [ 'Several pages, one look', "You've edited several pages. The Pro add-on can move all of them to a new design in one step, with a preview first and undo afterwards." ],
-        'created'    => [ 'Building a whole site?', "You've created several pages. The Pro add-on can build a multi-page site as drafts you can review before anything goes live. Every step can be undone." ],
-        'default'    => [ 'Restyle a whole site in one step', 'The Pro add-on switches a page, or up to 25 pages at once, to another design. You see a preview first, and every change can be undone. It can also build a multi-page site as drafts and add a mega menu to your header.' ],
+        'edited'     => [ 'Several pages, one look', "You've edited several pages. The Pro add-on can move all of them to a new design in one step, with a preview first. Recent changes can be undone." ],
+        'created'    => [ 'Building a whole site?', "You've created several pages. The Pro add-on can build a multi-page site as drafts you can review before anything goes live. Recent steps can be undone." ],
+        'default'    => [ 'Restyle a whole site in one step', 'The Pro add-on switches a page, or up to 25 pages at once, to another design. You see a preview first, and recent changes can be undone. It can also build a multi-page site as drafts and add a mega menu to your header.' ],
     ];
 
     private function cardRegion(): string
@@ -106,6 +106,24 @@ class ProCardTest extends TestCase
         $this->assertStringContainsString('AddOnNote::choose(', $card);
         $this->assertStringContainsString('AddOnSignals::gather()', $card);
         $this->assertMatchesRegularExpression('/null === \$variant\s*\)\s*\{\s*return;/', $card);
+    }
+
+    public function testASnoozedOrDismissedCardNeverReadsTheUsageLog(): void
+    {
+        $card = $this->cardRegion();
+        $hide = strpos($card, 'AddOnNote::hidden(');
+        $read = strpos($card, 'AddOnSignals::gather()');
+        $this->assertNotFalse($hide, 'proCard() asks AddOnNote::hidden() first');
+        $this->assertNotFalse($read);
+        $this->assertLessThan($read, $hide, 'the stored choice is checked before any signal is gathered');
+    }
+
+    public function testUndoIsOnlyPromisedForRecentChanges(): void
+    {
+        $card = $this->cardRegion();
+        foreach (['each change can be undone', 'every change can be undone', 'Every step can be undone', 'undo afterwards'] as $absolute) {
+            $this->assertStringNotContainsString($absolute, $card, "Pro keeps the last 20 steps: “{$absolute}” promises more than that");
+        }
     }
 
     public function testEveryVariantHasItsApprovedWording(): void

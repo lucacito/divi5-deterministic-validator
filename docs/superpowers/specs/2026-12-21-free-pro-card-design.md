@@ -71,15 +71,15 @@ global styles, pages edited, pages created, default.
 
 Wording (title / body; button "See what the Pro add-on does", links "Maybe later", "Don't ask again"):
 
-1. shop: Changing prices or products? / The Pro add-on can create products as drafts, edit existing ones, and change regular prices across a category or a filter. You see before and after first, and each change can be undone.
+1. shop: Changing prices or products? / The Pro add-on can create products as drafts, edit existing ones, and change regular prices across a category or a filter. You see before and after first, and recent changes can be undone.
 2. fields: Filling in custom fields? / The Pro add-on can write custom field values for you, for field keys your site already uses, with a preview and undo.
 3. components: Editing a Divi Component? / The Pro add-on can change an existing Component and shows you where it appears first. Undo is included.
 4. text: Same change on many pages? / The Pro add-on can find and replace text across your site in one previewed, undoable step.
 5. menu: Want a mega menu? / The Pro add-on can turn your header menu into a mega menu with 14 layouts, and you can edit the result in Divi.
 6. global styles: Your colours and fonts / The Pro add-on can create and change global colours, variables and presets for you, with undo.
-7. pages edited: Several pages, one look / You've edited several pages. The Pro add-on can move all of them to a new design in one step, with a preview first and undo afterwards.
-8. pages created: Building a whole site? / You've created several pages. The Pro add-on can build a multi-page site as drafts you can review before anything goes live. Every step can be undone.
-9. default: Restyle a whole site in one step / The Pro add-on switches a page, or up to 25 pages at once, to another design. You see a preview first, and every change can be undone. It can also build a multi-page site as drafts and add a mega menu to your header.
+7. pages edited: Several pages, one look / You've edited several pages. The Pro add-on can move all of them to a new design in one step, with a preview first. Recent changes can be undone.
+8. pages created: Building a whole site? / You've created several pages. The Pro add-on can build a multi-page site as drafts you can review before anything goes live. Recent steps can be undone.
+9. default: Restyle a whole site in one step / The Pro add-on switches a page, or up to 25 pages at once, to another design. You see a preview first, and recent changes can be undone. It can also build a multi-page site as drafts and add a mega menu to your header.
 
 ## Proofs
 
