@@ -124,6 +124,7 @@ require_once __DIR__ . '/Design/Detector.php';
 require_once __DIR__ . '/Tools/SwitchDesign.php';
 require_once __DIR__ . '/Tools/LabRestyle.php';
 require_once __DIR__ . '/Posts/BodyMarker.php';
+require_once __DIR__ . '/Posts/BodyConverter.php';
 require_once __DIR__ . '/Components/ComponentShape.php';
 require_once __DIR__ . '/Components/ComponentTarget.php';
 require_once __DIR__ . '/Components/ComponentUsage.php';
