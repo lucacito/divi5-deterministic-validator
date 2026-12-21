@@ -126,6 +126,8 @@ require_once __DIR__ . '/Tools/LabRestyle.php';
 require_once __DIR__ . '/Posts/BodyMarker.php';
 require_once __DIR__ . '/Posts/BodyConverter.php';
 require_once __DIR__ . '/Posts/BodySplice.php';
+require_once __DIR__ . '/Posts/PostTarget.php';
+require_once __DIR__ . '/Posts/LayoutSource.php';
 require_once __DIR__ . '/Components/ComponentShape.php';
 require_once __DIR__ . '/Components/ComponentTarget.php';
 require_once __DIR__ . '/Components/ComponentUsage.php';
