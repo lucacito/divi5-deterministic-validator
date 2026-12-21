@@ -1,0 +1,53 @@
+{
+    "name": "create_post",
+    "description": "Create a draft blog Post from a Divi Library layout: your HTML goes into the layer named BODY, the rest of the layout stays untouched. action \"layouts\" lists the layouts. Always dry_run=true first, then repeat with the token. Undoable.",
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "action": {
+                "type": "string",
+                "enum": [
+                    "layouts",
+                    "create"
+                ],
+                "description": "\"layouts\" lists the Library layouts you can start from; \"create\" (default) makes the draft Post"
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "description": "For \"layouts\": how many to list (default 20)"
+            },
+            "layout_id": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The Divi Library layout to start from (from \"layouts\"). It needs one layer whose name starts with BODY"
+            },
+            "title": {
+                "type": "string",
+                "description": "The Post title (plain text, one line, at most 200 characters)"
+            },
+            "body": {
+                "type": "string",
+                "description": "The article as HTML (headings, paragraphs, lists, links, bold, italic; images that are in the Media Library)"
+            },
+            "slug": {
+                "type": "string",
+                "description": "Optional URL slug; made from the title when left out"
+            },
+            "dry_run": {
+                "type": "boolean",
+                "description": "Preview only: nothing is created; returns the report and the token a real run needs"
+            },
+            "token": {
+                "type": "string",
+                "description": "The token from your dry run of the same arguments; it works once, within 30 minutes"
+            },
+            "require_images": {
+                "type": "boolean",
+                "description": "Refuse instead of using a placeholder when an image of the body cannot be placed"
+            }
+        }
+    },
+    "capability": "edit_posts"
+}

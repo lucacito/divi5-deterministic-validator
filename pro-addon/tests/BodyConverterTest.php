@@ -98,6 +98,26 @@ class BodyConverterTest extends TestCase
         $this->assertTrue( $c['words_kept'] );
     }
 
+    public function testShortcodeLookingTextStaysLiteral(): void
+    {
+        // WordPress runs [shortcodes] over the text of a post: found on the live site, "[et_pb_section]" in a body drew an empty section.
+        $html = '<p>See [gallery ids="1"] and [et_pb_section] too</p><h2>[contact-form-7 id="1"] now</h2>';
+        $t    = BodyConverter::forText( $html );
+        $this->assertTrue( $t['ok'], (string) $t['error'] );
+        $this->assertStringNotContainsString( '[', $t['html'] );
+        $this->assertStringContainsString( '&#91;gallery ids="1"]', $t['html'] );
+        $this->assertTrue( $t['words_kept'] );
+
+        $c = BodyConverter::forContainer( $html, self::noImages() );
+        $this->assertTrue( $c['ok'], (string) $c['error'] );
+        $text    = self::attrsOf( $c['modules'], 'text' )[0]->content->innerContent->desktop->value;
+        $heading = self::attrsOf( $c['modules'], 'heading' )[0]->title->innerContent->desktop->value;
+        $this->assertStringNotContainsString( '[', $text );
+        $this->assertStringNotContainsString( '[', $heading );
+        $this->assertStringContainsString( '&#91;gallery', $text );
+        $this->assertTrue( $c['words_kept'] );
+    }
+
     public function testMachineryInAHeadingAndAButtonLabelStaysLiteral(): void
     {
         $r = BodyConverter::forContainer( '<h2>$variable({"a":1})$ {{aied:image:x}}</h2><p><a class="btn" href="https://example.com/">Go {{x}}</a></p>', self::noImages() );

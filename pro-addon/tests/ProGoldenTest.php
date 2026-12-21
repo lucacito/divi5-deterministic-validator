@@ -39,7 +39,7 @@ class ProGoldenTest extends TestCase
     public function testTheProToolDefinitionsArePinned(): void
     {
         $defs = array_map( static fn ( $t ) => $t->definition() + [ 'capability' => $t->capability() ], Tools::all() );
-        $this->assertCount( 25, $defs );
+        $this->assertCount( 26, $defs );
         $this->check( 'pro-tools-list.json', $this->json( $defs ) );
     }
 
@@ -53,6 +53,12 @@ class ProGoldenTest extends TestCase
     {
         $tool = array_values( array_filter( Tools::all(), static fn ( $t ) => 'lab_restyle' === $t->name() ) )[0];
         $this->check( 'lab-restyle-tool.json', $this->json( $tool->definition() + [ 'capability' => $tool->capability() ] ) );
+    }
+
+    public function testTheCreatePostToolDefinitionIsPinnedOnItsOwn(): void
+    {
+        $tool = array_values( array_filter( Tools::all(), static fn ( $t ) => 'create_post' === $t->name() ) )[0];
+        $this->check( 'create-post-tool.json', $this->json( $tool->definition() + [ 'capability' => $tool->capability() ] ) );
     }
 
     public function testTheChatGptOperationsAreStillFourteenForPro(): void

@@ -245,10 +245,13 @@ final class BodyConverter
         return false;
     }
 
-    /** `{` and `$` as entities: text with them can never form a token (Divi shows the character). */
+    /**
+     * `{`, `$` and `[` as entities: text with them can never form a token or a shortcode (Divi shows the character). WordPress runs
+     * [shortcodes] over a post's text, so a client's "[gallery]" or "[et_pb_section]" would otherwise run (live finding, 2026-12-21).
+     */
     private static function inert( string $text ): string
     {
-        return str_replace( [ '{', '$' ], [ '&#123;', '&#36;' ], $text );
+        return str_replace( [ '{', '$', '[' ], [ '&#123;', '&#36;', '&#91;' ], $text );
     }
 
     /** The same for a web address, which cannot carry an entity. */
