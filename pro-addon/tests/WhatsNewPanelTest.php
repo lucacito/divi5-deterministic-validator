@@ -22,7 +22,7 @@ class WhatsNewPanelTest extends TestCase
     {
         $c = WhatsNewPanel::content();
         $this->assertNotNull( $c );
-        $this->assertSame( '0.17', $c['version'] );
+        $this->assertSame( '0.18', $c['version'] );
         $this->assertGreaterThanOrEqual( 3, count( $c['bullets'] ) );
         $this->assertLessThanOrEqual( 5, count( $c['bullets'] ) );
         foreach ( [ $c['title'], $c['link']['label'], ...$c['bullets'] ] as $text ) {
@@ -30,7 +30,7 @@ class WhatsNewPanelTest extends TestCase
             $this->assertLessThanOrEqual( 130, strlen( $text ), 'one line each' );
         }
         $text = implode( ' ', $c['bullets'] );
-        foreach ( [ 'Component', 'every page', 'undone', 'not yet confirmed' ] as $must ) {
+        foreach ( [ 'blog post', 'BODY', 'draft', 'undone', 'not yet confirmed' ] as $must ) {
             $this->assertStringContainsString( $must, $text, $must );
         }
         $this->assertStringStartsWith( 'https://divi5lab.com/', $c['link']['url'] );
@@ -41,7 +41,7 @@ class WhatsNewPanelTest extends TestCase
         $c = WhatsNewPanel::content();
         $this->assertSame( 'whats_new', WhatsNewPanel::mode( '4.17.0', $c, '', true ) );
         $this->assertSame( 'none', WhatsNewPanel::mode( '4.17.0', $c, '', false ), 'never for a user without edit_pages' );
-        $this->assertSame( 'none', WhatsNewPanel::mode( '4.17.0', $c, '0.17', true ), 'hidden after dismissal' );
+        $this->assertSame( 'none', WhatsNewPanel::mode( '4.17.0', $c, '0.18', true ), 'hidden after dismissal' );
         $this->assertSame( 'none', WhatsNewPanel::mode( '4.17.0', null, '', true ) );
     }
 
@@ -58,7 +58,7 @@ class WhatsNewPanelTest extends TestCase
     {
         $c = WhatsNewPanel::content();
         $this->assertSame( 'update', WhatsNewPanel::mode( '4.16.0', $c, '', true ) );
-        $this->assertSame( 'update', WhatsNewPanel::mode( '4.16.0', $c, '0.17', true ), 'dismissing the announcement does not hide the update message' );
+        $this->assertSame( 'update', WhatsNewPanel::mode( '4.16.0', $c, '0.18', true ), 'dismissing the announcement does not hide the update message' );
         $this->assertSame( 'none', WhatsNewPanel::mode( '4.16.0', $c, '', false ), 'and still only for users who can edit pages' );
         $this->assertSame( 'whats_new', WhatsNewPanel::mode( null, $c, '', true ), 'an unknown free version is not called old' );
     }
