@@ -76,7 +76,7 @@ class BodyMarkerTest extends TestCase
         $r   = BodyMarker::find( (string) preg_replace( '/<!-- \/wp:divi\/column -->/', $one . '<!-- /wp:divi/column -->', $c, 1 ) );
         $this->assertSame( 'MANY_MARKERS', $r['error'] );
         $this->assertCount( 2, $r['candidates'] );
-        $this->assertSame( [ self::LABEL, 'BODY second' ], array_column( $r['candidates'], 'label' ) );
+        $this->assertSame( [ 'BODY second', self::LABEL ], array_column( $r['candidates'], 'label' ) );
     }
 
     public function testBodyguardIsNotAMarker(): void
