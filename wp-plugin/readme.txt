@@ -3,7 +3,7 @@ Contributors:      lucaslopvet
 Tags:              divi, divi 5, mcp, claude, chatgpt
 Requires at least: 6.0
 Tested up to:      7.2
-Stable tag:        4.23.0
+Stable tag:        4.23.1
 Requires PHP:      8.1
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -288,6 +288,10 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 
 == Changelog ==
 
+= 4.23.1 =
+* Updated: Divi 5.21 is now the newest verified Divi version. Every module verified before renders the same on Divi 5.21, and no new module types were added to Divi in 5.20 or 5.21. The notice that said Divi 5.21 was newer than the newest verified version no longer shows.
+* Fixed: in Settings, the list of sources that keep an undo point named the wrong one for Divi MCP. A change made through Divi MCP is recorded under "An AI agent calling a WordPress ability".
+
 = 4.23.0 =
 * New: `html_to_divi` now carries the look of pages written by an AI assistant. Colours and sizes kept as CSS custom properties on `:root`, rules such as `.hero h1` or `.card > p`, and media queries (read for a 1280 px desktop screen) become native Divi 5 colours, backgrounds, sizes, spacing and corner radius. Still no custom CSS and no AI: a value is carried only when it equals what a browser shows. Not carried: gradients, shadows, hover colours and phone or tablet values.
 * Fixed: a CSS rule whose selector list contains a selector browsers refuse is no longer applied (browsers drop the whole rule).
@@ -383,6 +387,9 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 Older releases (4.12.0 and earlier) are listed in the file changelog.txt, included with the plugin.
 
 == Upgrade Notice ==
+
+= 4.23.1 =
+Divi 5.21 is now the newest verified Divi version, and one Settings label about undo for Divi MCP is corrected.
 
 = 4.23.0 =
 The HTML converter now keeps the colours, sizes and spacing of pages written by an AI assistant, and four conversion bugs are fixed.

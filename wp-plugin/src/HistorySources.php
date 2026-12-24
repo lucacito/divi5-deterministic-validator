@@ -43,8 +43,8 @@ final class HistorySources
     public static function names(): array
     {
         return [
-            self::ABILITY              => 'An AI agent calling a WordPress ability',
-            self::APPLICATION_PASSWORD => 'A tool signed in with an application password (Divi MCP signs in this way)',
+            self::ABILITY              => 'An AI agent calling a WordPress ability (changes made through Divi MCP are recorded here)',
+            self::APPLICATION_PASSWORD => 'Another tool signed in with an application password',
             self::REST                 => 'Other requests to the WordPress REST API',
             self::BUILDER              => 'Divi\'s visual builder (WordPress revisions already cover these)',
             self::UNKNOWN              => 'Anything else (other plugins, WP-CLI, the classic editor)',
