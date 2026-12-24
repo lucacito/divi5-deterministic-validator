@@ -30,7 +30,7 @@ your global colors do that part).
 | Not converted | Why | What happens |
 |---|---|---|
 | Scripts, `onclick` and other handlers, `javascript:` links | The plugin never saves custom code | Removed and listed in the report |
-| CSS that Divi cannot show or that would make text hard to read | The converter carries only a proven subset | Gradients, images, media queries, hover, borders, shadows, line height and the rest are counted in `report.styles.ignored`; colours that would be unreadable are dropped and listed |
+| CSS that Divi cannot show or that would make text hard to read | The converter carries only a proven subset | Gradients, images, hover, borders, shadows, line height and the rest are counted in `report.styles.ignored`; colours that would be unreadable are dropped and listed |
 | Forms, iframes, embedded video/audio, SVG graphics | Divi needs its own module or a form plugin | Removed and listed; the assistant tells you what to add |
 | Navigation menus | The site owner sets menus in WordPress | Listed in the report |
 | Images | A third-party address never reaches the layout | Every image becomes a built-in placeholder; the report lists the original so it can be replaced with your own |
@@ -57,8 +57,15 @@ cannot load is listed and the next loadable family in the stack is used. A gener
 `-apple-system` ...) ends the search: a browser always shows that one, so a family after it is never carried (`Inter, sans-serif` carries
 Inter; `system-ui, Roboto` carries nothing, counted `generic_font`). When nothing is carried, the Divi page uses the theme's font.
 
-A property set by a construct the converter cannot evaluate (a rule inside `@media`, a selector like `p.lead` or `.hero h1`, `var()`, `calc()`,
-`clamp()`, the `font` shorthand, an effect such as `opacity` or `filter`) is never carried by guessing: it is counted and the property is left alone.
+Pages written by an AI assistant (not yet released; built 2026-12-23): the converter reads the three things such pages use everywhere.
+Colours and sizes kept as custom properties on `:root` or `html` (`--accent: #b5532a` and `color: var(--accent)`) are written out.
+Selectors made of tags, classes and ids with spaces or `>` between them (`.hero h1`, `p.lead`, `.card > p`) are matched against the page.
+Media queries are decided for one screen, 1280 px wide with a light colour scheme: a rule for that screen is carried, a rule for phones, print
+or dark mode is not.
+
+A property set by a construct the converter cannot evaluate (a media query it cannot decide such as `orientation`, a selector with `+`, `~`,
+`:not()`, `:nth-child()` or an attribute, a `var()` whose property is also set somewhere other than `:root`, `calc()`, `clamp()`, the `font`
+shorthand, an effect such as `opacity` or `filter`) is never carried by guessing: it is counted and the property is left alone.
 
 What "carried" promises: a carried value equals what a browser computes FOR THE CSS IN THE SUPPLIED HTML. External stylesheets
 (`<link>`, `@import`) are counted and reported but not read, so a rule in them can override a carried value; with an external stylesheet the
@@ -75,7 +82,9 @@ Things to know:
   large inline global styles hit this.
 - External stylesheets (`<link rel="stylesheet">`, `@import`) are not fetched. The report says "N external stylesheet(s) not read"; the CSS that is in the HTML is still carried.
 - Content after the end of the document (after `</html>`) switches styles off for that page (a repair note says so), because a browser would style it differently.
-- A mobile-first stylesheet carries little: its desktop values live in media queries, which are not carried.
+- Only the desktop look is carried: the values a page sets for phones and tablets in media queries are not written as Divi phone or tablet values (headings above 32 px still get the converter's own smaller steps).
+- A theme switched by a class (`.dark { --bg: ... }`) or by an inline style makes those custom properties unknown, so the colours that use them are not carried.
+- A `* { padding: 0 }` reset is not applied: paddings a page sets are carried, the reset itself is not.
 - Maximum width is written on rows only, not on sections or columns; a button's font, size and padding are not carried.
 - No hover colours are written for buttons, so a hover can look different from the source.
 - A heading carries a weight only when the source sets one; the browser's default bold is not copied.

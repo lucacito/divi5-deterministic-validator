@@ -11,9 +11,10 @@ if ( ! defined( 'ABSPATH' ) ) exit;
  * abilities). It only READS the list of registered ability names; it never wraps, filters, unregisters or calls another
  * plugin's ability.
  *
- * Divi's MCP had not shipped when this was written and Divi 5.15.1 registers no abilities, so its real ability names are not
- * known. The namespace list is therefore a filterable guess (`jhmg_aied_divi_mcp_namespaces`); when it is wrong the only
- * effect is that the Dashboard does not show the "designed to work alongside" line.
+ * Verified on Divi 5.21.0 (2026-12-24, development site): Divi MCP registers its tools as abilities in the namespace `divi`
+ * (179 of them, only while Divi MCP is enabled). The other names are kept as a filterable allowance
+ * (`jhmg_aied_divi_mcp_namespaces`); when the list is wrong the only effect is that the Dashboard does not show the
+ * "designed to work alongside" line.
  */
 final class DiviMcpDetector
 {

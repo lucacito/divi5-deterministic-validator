@@ -272,7 +272,7 @@ try {
 
     // 1. Registration on the real API
     $mine = array_filter( wp_get_abilities(), static fn ( $a ) => str_starts_with( $a->get_name(), 'jhmg-ai-editor/' ) );
-    $check( 17 === count( $mine ), '17 abilities are registered (' . count( $mine ) . ')' );
+    $check( 18 === count( $mine ), '18 abilities are registered (' . count( $mine ) . ')' );
     $check( wp_has_ability_category( 'jhmg-ai-editor' ), 'the jhmg-ai-editor category exists' );
     $clash = array_filter( wp_get_abilities(), static fn ( $a ) => ! str_starts_with( $a->get_name(), 'jhmg-ai-editor/' ) && ( str_starts_with( $a->get_name(), 'divi/' ) || str_starts_with( $a->get_name(), 'et/' ) ) );
     WP_CLI::log( 'INFO  other abilities in a Divi namespace on this site: ' . count( $clash ) . ( [] === $clash ? '' : ' (' . implode( ', ', array_map( static fn ( $a ) => $a->get_name(), $clash ) ) . ')' ) );

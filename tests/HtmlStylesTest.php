@@ -35,9 +35,9 @@ final class HtmlStylesTest extends HtmlTestCase
     }
 
     /** A standards-mode page with one <style> block. */
-    private function page( string $css, string $body ): array
+    private function page( string $css, string $body, bool $standards = true ): array
     {
-        return $this->styles( '<!DOCTYPE html><html><head><style>' . $css . '</style></head><body>' . $body . '</body></html>' );
+        return $this->styles( ( $standards ? '<!DOCTYPE html>' : '' ) . '<html><head><style>' . $css . '</style></head><body>' . $body . '</body></html>' );
     }
 
     /** @param array<string,mixed> $r @return array{state:string, value:mixed, reason:?string} */
@@ -116,7 +116,7 @@ final class HtmlStylesTest extends HtmlTestCase
 
     public function testAPropertyAnUnreadableRuleMightSetIsUnresolved(): void
     {
-        $r = $this->page( '.hero h1{color:#fff} h1{color:#000} p{color:var(--x)} .f{font: 20px Inter}', '<section class="hero"><h1>a</h1><h2>b</h2><p>c <span>d</span></p><p class="f">e</p></section>' );
+        $r = $this->page( '.hero ~ h1, .hero + * h1{color:#fff} h1{color:#000} p{color:var(--x)} .f{font: 20px Inter}', '<section class="hero"><h1>a</h1><h2>b</h2><p>c <span>d</span></p><p class="f">e</p></section>' );
         $this->assertUnresolved( $this->at( $r, '/html/body/section/h1', 'color' ), 'selector' );
         $this->assertSame( [ 'state' => 'initial', 'value' => '#000000', 'reason' => null ], $this->at( $r, '/html/body/section/h2', 'color' ), 'no rule matches the h2' );
         $this->assertUnresolved( $this->at( $r, '/html/body/section/p[1]', 'color' ), 'function' );
@@ -126,13 +126,62 @@ final class HtmlStylesTest extends HtmlTestCase
         }
     }
 
-    public function testMediaRulesPoisonButDoNotApply(): void
+    public function testUndecidedMediaRulesPoisonButDoNotApply(): void
     {
-        $r = $this->page( 'h1{font-size:40px} @media (min-width:768px){h1{font-size:72px}} h2{font-size:30px} @media (min-width:768px){h3{font-size:10px}}', '<h1>a</h1><h2>b</h2>' );
+        $r = $this->page( 'h1{font-size:40px} @media (orientation:landscape){h1{font-size:72px}} h2{font-size:30px} @media (orientation:landscape){h3{font-size:10px}}', '<h1>a</h1><h2>b</h2>' );
         $this->assertUnresolved( $this->at( $r, '/html/body/h1', 'size' ), 'media' );
         $this->assertSet( 30.0, $this->at( $r, '/html/body/h2', 'size' ) );
-        $r = $this->page( '@media (min-width:768px){h1{font-size:72px}} h1{font-size:40px}', '<h1>a</h1>' );
+        $r = $this->page( '@media (orientation:landscape){h1{font-size:72px}} h1{font-size:40px}', '<h1>a</h1>' );
         $this->assertSet( 40.0, $this->at( $r, '/html/body/h1', 'size' ), 'a later rule of the same rank beats the media rule whether it applies or not' );
+    }
+
+    /** A media query the reader can decide for the 1280 px light screen applies like a plain rule, or is skipped. */
+    public function testDecidedMediaRulesApplyOrAreSkipped(): void
+    {
+        $r = $this->page( 'h1{font-size:40px} @media (min-width:768px){h1{font-size:72px}} @media (max-width:600px){h1{font-size:20px} h2{color:#ff0000}} @media (prefers-color-scheme:dark){body{color:#ffffff}}', '<h1>a</h1><h2>b</h2>' );
+        $this->assertSet( 72.0, $this->at( $r, '/html/body/h1', 'size' ) );
+        $this->assertSame( [ 'state' => 'initial', 'value' => '#000000', 'reason' => null ], $this->at( $r, '/html/body/h2', 'color' ), 'the phone and the dark rules are not this screen' );
+    }
+
+    /** Selectors of tags, ids and classes with descendant and child combinators apply exactly, or provably do not. */
+    public function testDescendantAndCompoundSelectorsApplyExactly(): void
+    {
+        $r = $this->page(
+            '.hero h1{color:#ffffff} .hero > p{color:#eeeeee} section.hero{background:#101010} .card .title{color:#aa0000} body > h1{color:#00aa00} :root{font-size:20px} p.lead{font-size:1.5rem}',
+            '<section class="hero"><div><h1>a</h1><p>deep</p></div><p class="lead">child</p></section><div class="other"><h1>b</h1><span class="title">t</span></div><h1>c</h1>',
+            true
+        );
+        $this->assertSet( '#ffffff', $this->at( $r, '/html/body/section/div/h1', 'color' ) );
+        $this->assertSet( '#101010', $this->at( $r, '/html/body/section', 'background' ) );
+        $this->assertSame( 'initial', $this->at( $r, '/html/body/section/div/p', 'color' )['state'], '.hero > p needs a child' );
+        $this->assertSet( '#eeeeee', $this->at( $r, '/html/body/section/p', 'color' ) );
+        $this->assertSet( 30.0, $this->at( $r, '/html/body/section/p', 'size' ), '1.5rem of the 20px the :root rule sets' );
+        $this->assertSame( 'initial', $this->at( $r, '/html/body/div/h1', 'color' )['state'], 'no .hero above it: the rule provably does not apply' );
+        $this->assertSame( 'initial', $this->at( $r, '/html/body/div/span', 'color' )['state'], 'no .card above it' );
+        $this->assertSet( '#00aa00', $this->at( $r, '/html/body/h1', 'color' ) );
+    }
+
+    /** Where the ancestors a browser gives an element are not certain, an exact selector is a "may apply", never a "does not". */
+    public function testAnExactSelectorOnlyPoisonsWhereTheAncestorsAreNotCertain(): void
+    {
+        $r = $this->page( '.t td{color:#aa0000} div td{font-size:20px}', '<div><table class="t"><tr><td>x</td></tr></table></div>', true );
+        $this->assertUnresolved( $this->at( $r, '/html/body/div/table/tr/td', 'color' ), 'selector' );
+        // Quirks mode matches classes and ids without regard to case: a match that needs it is not claimed.
+        $r = $this->page( '.Hero p{color:#aa0000}', '<div class="hero"><p>x</p></div>', false );
+        $this->assertUnresolved( $this->at( $r, '/html/body/div/p', 'color' ), 'selector' );
+        $r = $this->page( '.Hero p{color:#aa0000}', '<div class="hero"><p>x</p></div>', true );
+        $this->assertSame( 'initial', $this->at( $r, '/html/body/div/p', 'color' )['state'], 'standards mode: the case differs, no match' );
+    }
+
+    /** Page-wide custom properties reach the cascade; one that anything else declares does not. */
+    public function testPageWideCustomPropertiesResolve(): void
+    {
+        $r = $this->page( ':root{--ink:#222222;--pad:8px 16px} p{color:var(--ink);padding:var(--pad)}', '<p>a</p><p style="color:var(--ink)">b</p>' );
+        $this->assertSet( '#222222', $this->at( $r, '/html/body/p[1]', 'color' ) );
+        $this->assertSame( [ 'top' => 8, 'right' => 16, 'bottom' => 8, 'left' => 16 ], $this->at( $r, '/html/body/p[1]', 'padding' ) );
+        $this->assertSet( '#222222', $this->at( $r, '/html/body/p[2]', 'color' ), 'an inline style may use a page constant' );
+        $r = $this->page( ':root{--ink:#222222} p{color:var(--ink)}', '<div style="--ink:#ff0000"><p>a</p></div><p>b</p>' );
+        $this->assertUnresolved( $this->at( $r, '/html/body/p', 'color' ), 'function', 'an inline style declares the name: it is no constant' );
     }
 
     public function testStatesNeverPoison(): void
@@ -501,7 +550,7 @@ final class HtmlStylesTest extends HtmlTestCase
     /** @return array<string,array{0:string,1:array<string,array<string,mixed>>}> */
     public static function browserCases(): array
     {
-        return require __DIR__ . '/Support/html-styles-browser-cases.php';
+        return ( require __DIR__ . '/Support/html-styles-browser-cases.php' ) + ( require __DIR__ . '/Support/html-styles-browser-cases-2.php' );
     }
 
     /**

@@ -46,6 +46,10 @@ final class HtmlSource
      * The fixed reasons of `repaired` (never input text): markup a browser's HTML5 parser builds differently from libxml2, so the tree the
      * style reader walks may not be the tree the browser styles. The scan does not model these constructs: it reports them (fail closed).
      */
+    private const P_CLOSERS_MORE = [ 'pre', 'listing', 'form', 'plaintext', 'xmp', 'hr', 'li', 'dd', 'dt', 'table', 'summary', 'section' ];
+
+    private const HEADING_TAGS = [ 'h1' => true, 'h2' => true, 'h3' => true, 'h4' => true, 'h5' => true, 'h6' => true ];
+
     public const REPAIRS = [
         'parser'    => 'the HTML parser version is newer than the one this converter was tested with',
         'misnest'   => 'tags that close out of order, or an end tag that matches nothing open (a stray </div>, </p>, </br>, </img> or </source> included)',
@@ -1375,14 +1379,16 @@ final class HtmlSource
             if ( $bytes > self::MAX_CSS_BYTES ) {
                 continue; // already over the cap: keep scanning only so every skipped block is still written down
             }
-            $text = trim( $style->textContent );
+            // A NUL is a space to the CSS reader; taking it out here keeps HtmlCss::SHEET_BREAK the only NUL in the text.
+            $text = trim( str_replace( "\x00", ' ', $style->textContent ) );
             if ( '' === $text ) {
                 continue;
             }
             $parts[] = $text;
-            $bytes  += strlen( $text ) + 1;
+            $bytes  += strlen( $text ) + strlen( HtmlCss::SHEET_BREAK );
         }
-        $css = implode( "\n", $parts );
+        // Each style element is a sheet of its own for a browser: the break keeps a rule left open in one from swallowing the next.
+        $css = implode( HtmlCss::SHEET_BREAK, $parts );
         $out['css'] = strlen( $css ) > self::MAX_CSS_BYTES + 1 ? substr( $css, 0, self::MAX_CSS_BYTES + 1 ) : $css;
         $css = implode( "\n", $media );
         $out['css_media'] = strlen( $css ) > self::MAX_CSS_BYTES + 1 ? substr( $css, 0, self::MAX_CSS_BYTES + 1 ) : $css;
@@ -1512,6 +1518,8 @@ final class HtmlSource
         $noscript = null;              // where a browser ends the open noscript (it is raw text with scripting on)
         $steps   = 0;
         $stack   = [];
+        $poppedHeadings = [];
+        $deadP = [];
         $open    = [];
         $foreign = []; // the open svg/math elements (empty: HTML content)
         $content = false;
@@ -1617,6 +1625,20 @@ final class HtmlSource
                 if ( end( $stack ) === $name ) {
                     --$open[ array_pop( $stack ) ];
                     continue;
+                }
+                if ( isset( self::HEADING_TAGS[ $name ] ) ) {
+                    // A browser closes the nearest open heading of ANY level, through whatever is open inside it.
+                    $anyHeading = 0;
+                    foreach ( self::HEADING_TAGS as $hn => $_ ) {
+                        $anyHeading += $open[ $hn ] ?? 0;
+                    }
+                    if ( 0 === $anyHeading && ( $poppedHeadings[ $name ] ?? 0 ) > 0 ) {
+                        --$poppedHeadings[ $name ]; // the end tag of a heading a later heading already closed: a browser ignores it
+                        continue;
+                    }
+                    if ( $anyHeading > 0 && ( $open[ $name ] ?? 0 ) < 1 ) {
+                        return 'misnest';
+                    }
                 }
                 if ( in_array( $name, self::FORMATTING, true ) || ( $open[ $name ] ?? 0 ) < 1 ) {
                     return 'misnest';
@@ -1732,7 +1754,43 @@ final class HtmlSource
                 $i = $close + 1;
                 continue;
             }
+            // A tag that closes an open p also closes what is open inside the p (a span, an em ...). The end tag of such an element then
+            // matches nothing in a browser, but libxml2 gives it to an element of the same name that is open OUTSIDE the p, and closes
+            // that one early: the trees differ.
+            // The scan keeps a p it has seen closed this way on its stack (libxml2's view), so those entries are remembered as dead.
+            $pending = [];
+            if ( ( $open['p'] ?? 0 ) > 0 && ( in_array( $name, self::P_CLOSERS_NEW, true ) || in_array( $name, self::P_CLOSERS_OLD, true ) || in_array( $name, self::P_CLOSERS_MORE, true ) ) ) {
+                $inside = [];
+                $span   = [];
+                for ( $x = count( $stack ) - 1, $walk = 0; $x >= 0; $x--, $walk++ ) {
+                    if ( $walk >= 64 ) {
+                        return 'deep';
+                    }
+                    if ( isset( $deadP[ $x ] ) ) {
+                        continue;
+                    }
+                    $span[] = $x;
+                    if ( 'p' === $stack[ $x ] ) {
+                        foreach ( $inside as $t => $c ) {
+                            if ( ( $open[ $t ] ?? 0 ) > $c ) {
+                                return 'misnest';
+                            }
+                        }
+                        $pending = $span;
+                        break;
+                    }
+                    if ( in_array( $stack[ $x ], [ 'table', 'td', 'th', 'caption', 'button', 'marquee', 'object', 'applet' ], true ) ) {
+                        break;
+                    }
+                    $inside[ $stack[ $x ] ] = ( $inside[ $stack[ $x ] ] ?? 0 ) + 1;
+                }
+            }
             if ( in_array( $name, self::VOID, true ) ) {
+                foreach ( $pending as $x ) {
+                    if ( $x < count( $stack ) ) {
+                        $deadP[ $x ] = true;
+                    }
+                }
                 continue;
             }
             if ( ( 'button' === $name || 'nobr' === $name || 'a' === $name ) && ( $open[ $name ] ?? 0 ) > 0 ) {
@@ -1791,8 +1849,30 @@ final class HtmlSource
             } elseif ( in_array( $name, self::IMPLIED, true ) && end( $stack ) === $name ) {
                 --$open[ array_pop( $stack ) ]; // a sibling closes the previous one (p, option, td ...)
             }
+            if ( isset( self::HEADING_TAGS[ $name ] ) ) {
+                // A heading start tag closes an open p, then a heading that is the current node (libxml2 nests the new heading; the
+                // style reader models that, see HtmlStyles::visit). The scan follows the browser so a later heading end tag is judged
+                // against the browser's open elements.
+                $x = count( $stack ) - 1;
+                if ( $x >= 1 && 'p' === $stack[ $x ] && isset( self::HEADING_TAGS[ $stack[ $x - 1 ] ] ) ) {
+                    --$open[ array_pop( $stack ) ];
+                    --$x;
+                }
+                if ( $x >= 0 && isset( self::HEADING_TAGS[ $stack[ $x ] ] ) ) {
+                    $was = array_pop( $stack );
+                    --$open[ $was ];
+                    $poppedHeadings[ $was ] = ( $poppedHeadings[ $was ] ?? 0 ) + 1;
+                }
+            }
             $stack[]       = $name;
             $open[ $name ] = ( $open[ $name ] ?? 0 ) + 1;
+            $at            = count( $stack ) - 1;
+            unset( $deadP[ $at ] ); // whatever was dead at this depth was popped: the slot holds a new element (slots above are cleared when reused)
+            foreach ( $pending as $x ) {
+                if ( $x < $at ) {
+                    $deadP[ $x ] = true;
+                }
+            }
             if ( count( $stack ) > self::MAX_SCAN_DEPTH ) {
                 return 'deep';
             }

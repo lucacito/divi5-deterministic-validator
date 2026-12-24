@@ -3,12 +3,12 @@ Contributors:      lucaslopvet
 Tags:              divi, divi 5, mcp, claude, chatgpt
 Requires at least: 6.0
 Tested up to:      7.2
-Stable tag:        4.22.0
+Stable tag:        4.23.0
 Requires PHP:      8.1
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
-Design guidance, validation and undo for any AI working on Divi 5. Designed to work alongside Divi's upcoming MCP.
+Design guidance, validation and undo for any AI working on Divi 5. Designed to work alongside Divi MCP.
 
 == Description ==
 **Design guidance, validation and undo for any AI working on Divi 5.** Connect Claude, ChatGPT, Cursor, VS Code Copilot, Windsurf or Gemini to your WordPress site, then tell it in your own words what to change on your Divi 5 pages, or to build a new one. A built-in checker tests every change before it is saved, and every change can be undone.
@@ -17,9 +17,9 @@ Watch the demo: https://youtu.be/flWjFfPh9B4
 
 The Model Context Protocol (MCP) server runs on your own site. The plugin uses no cloud service and no account, and nothing is sent to us.
 
-= Designed to work alongside Divi's upcoming MCP =
+= Designed to work alongside Divi MCP =
 
-The plugin is designed to work alongside Divi's upcoming MCP and any other tool that builds Divi pages. It has not been tested against Divi's MCP yet, because that has not been released. It adds design guidance before the build (10 design languages and 75 proven section patterns), a fixed-rule check after it, and undo for every change, whichever tool made it. These are offered as WordPress abilities on WordPress 6.9 and later. It never wraps, blocks or changes another tool's abilities.
+The plugin is designed to work alongside Divi MCP (released by Elegant Themes in December 2026) and any other tool that builds Divi pages. It was checked beside Divi MCP on Divi 5.21 on a test site: undo keeps the previous version of a page that Divi MCP changes. Known limit: Divi MCP reads pages built with this plugin but can refuse to edit some of them. It adds design guidance before the build (10 design languages and 75 proven section patterns), a fixed-rule check after it, and undo for every change, whichever tool made it. These are offered as WordPress abilities on WordPress 6.9 and later. It never wraps, blocks or changes another tool's abilities.
 
 = How it works =
 
@@ -247,7 +247,7 @@ Divi AI is Elegant Themes' own AI inside the Divi builder. This plugin does some
 
 = Do I need this if I use Divi's MCP? =
 
-Divi has announced its own MCP, which is not released yet, so this plugin has not been tested against it. A builder builds pages. This plugin is designed to add what a builder does not: ten design languages and 75 proven section patterns to design from, a deterministic checker that refuses a broken layout with the exact reason, an advisory design check (readability, Divi's stock look, repeated sections), and undo for every change, even ones made by other tools. The idea is to use both: ask your assistant to read this plugin's design guidance before it builds, build with any tool, then run the design check and fix what it finds.
+Divi MCP was released in December 2026. This plugin was checked beside it on Divi 5.21 on a test site: the two run side by side, each with its own connection, and this plugin kept an undo point for a change Divi MCP made. Known limit: Divi MCP reads pages built with this plugin but can refuse to edit some of them. A builder builds pages. This plugin is designed to add what a builder does not: ten design languages and 75 proven section patterns to design from, a deterministic checker that refuses a broken layout with the exact reason, an advisory design check (readability, Divi's stock look, repeated sections), and undo for every change, even ones made by other tools. The idea is to use both: ask your assistant to read this plugin's design guidance before it builds, build with any tool, then run the design check and fix what it finds.
 
 = Is this an MCP server for Divi? =
 
@@ -287,6 +287,14 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 3. Features: everything your AI assistant can do on your Divi 5 site.
 
 == Changelog ==
+
+= 4.23.0 =
+* New: `html_to_divi` now carries the look of pages written by an AI assistant. Colours and sizes kept as CSS custom properties on `:root`, rules such as `.hero h1` or `.card > p`, and media queries (read for a 1280 px desktop screen) become native Divi 5 colours, backgrounds, sizes, spacing and corner radius. Still no custom CSS and no AI: a value is carried only when it equals what a browser shows. Not carried: gradients, shadows, hover colours and phone or tablet values.
+* Fixed: a CSS rule whose selector list contains a selector browsers refuse is no longer applied (browsers drop the whole rule).
+* Fixed: a table inside a `<center>` no longer takes its alignment.
+* Fixed: two more cases of unclosed or crossed tags (a heading closed by a later heading's end tag; a paragraph closed through an open `<span>`) now turn styles off for that page instead of styling the wrong elements.
+* Changed: Divi MCP is released, so "Divi's upcoming MCP" is now "Divi MCP". Checked beside it on Divi 5.21 on a test site: undo keeps the previous version of a page Divi MCP changes. Known limit: Divi MCP reads pages built with this plugin but can refuse to edit some of them.
+* Checked with Divi 5.21.
 
 = 4.22.0 =
 * Improved: the optional add-on card on the Dashboard now says something that fits what you have been doing, for example prices when you work on a shop, or pages when you have edited several. It is still the only place the add-on is mentioned.
@@ -375,6 +383,9 @@ No. The plugin adds no scripts or styles to your public pages. It only adds its 
 Older releases (4.12.0 and earlier) are listed in the file changelog.txt, included with the plugin.
 
 == Upgrade Notice ==
+
+= 4.23.0 =
+The HTML converter now keeps the colours, sizes and spacing of pages written by an AI assistant, and four conversion bugs are fixed.
 
 = 4.22.0 =
 The Dashboard card about the optional add-on now matches what you have been working on, and you can hide it for 30 days or for good. Nothing else changes.

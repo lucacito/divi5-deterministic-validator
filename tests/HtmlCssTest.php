@@ -38,20 +38,68 @@ final class HtmlCssTest extends HtmlTestCase
             [ 'subject' => $this->subject( 'h1' ), 'simple' => true, 'specificity' => [ 0, 0, 1 ], 'poison_only' => false, 'order' => 0, 'declarations' => $decl ],
             [ 'subject' => $this->subject( null, [ 'lead' ] ), 'simple' => true, 'specificity' => [ 0, 1, 0 ], 'poison_only' => false, 'order' => 1, 'declarations' => $decl ],
             [ 'subject' => $this->subject( null, [], false, [ 'top' ] ), 'simple' => true, 'specificity' => [ 1, 0, 0 ], 'poison_only' => false, 'order' => 2, 'declarations' => $decl ],
-            [ 'subject' => $this->subject( null, [ 'b' ] ), 'simple' => false, 'specificity' => [ 0, 2, 0 ], 'poison_only' => true, 'order' => 3, 'declarations' => $decl ],
+            [ 'subject' => $this->subject( null, [ 'b' ] ), 'simple' => false, 'specificity' => [ 0, 2, 0 ], 'poison_only' => false, 'order' => 3, 'declarations' => $decl,
+                'exact' => [ 'root' => false, 'chain' => [ [ 'tag' => null, 'ids' => [], 'classes' => [ 'a' ], 'root' => false, 'comb' => ' ' ] ] ] ],
         ], $r['rules'] );
-        $this->assertSame( [ 'selector' => 1 ], $r['ignored'] );
+        $this->assertSame( [], $r['ignored'], 'a descendant selector of classes is matched exactly: nothing is ignored' );
     }
 
-    public function testCompoundAttributeAndStructuralSelectorsArePoisonOnly(): void
+    /** Tags, ids, classes and :root linked by descendant or child combinators are EXACT: HtmlStyles matches them against the ancestors. */
+    public function testCompoundAndDescendantSelectorsAreExact(): void
     {
         $cases = [
-            'p.lead'         => [ $this->subject( 'p', [ 'lead' ] ), [ 0, 1, 1 ] ],
+            'p.lead'                => [ 'root' => false, 'chain' => [] ],
+            ':root'                 => [ 'root' => true, 'chain' => [] ],
+            'ul > li'               => [ 'root' => false, 'chain' => [ [ 'tag' => 'ul', 'ids' => [], 'classes' => [], 'root' => false, 'comb' => '>' ] ] ],
+            'html.dark body > .x p' => [ 'root' => false, 'chain' => [
+                [ 'tag' => null, 'ids' => [], 'classes' => [ 'x' ], 'root' => false, 'comb' => ' ' ],
+                [ 'tag' => 'body', 'ids' => [], 'classes' => [], 'root' => false, 'comb' => '>' ],
+                [ 'tag' => 'html', 'ids' => [], 'classes' => [ 'dark' ], 'root' => false, 'comb' => ' ' ],
+            ] ],
+        ];
+        foreach ( $cases as $selector => $exact ) {
+            $r = HtmlCss::stylesheet( $selector . ' { color: red }' );
+            $this->assertCount( 1, $r['rules'], $selector );
+            $this->assertFalse( $r['rules'][0]['simple'], $selector );
+            $this->assertFalse( $r['rules'][0]['poison_only'], $selector );
+            $this->assertSame( $exact, $r['rules'][0]['exact'], $selector );
+            $this->assertSame( [], $r['ignored'], $selector );
+        }
+        // Simple selectors and selectors that only poison carry no `exact` key.
+        foreach ( [ 'p', '.a + .b', '.a ~ .b', '.a *', '.a p:first-child', '.a [href]' ] as $selector ) {
+            $r = HtmlCss::stylesheet( $selector . ' { color: red }' );
+            $this->assertArrayNotHasKey( 'exact', $r['rules'][0], $selector );
+        }
+        // A state on an ancestor matches nothing on a page nobody touches: no rule.
+        $r = HtmlCss::stylesheet( '.card:hover .title { color: red }' );
+        $this->assertSame( [], $r['rules'] );
+        $this->assertSame( [ 'pseudo_state' => 1 ], $r['ignored'] );
+    }
+
+    /** One selector a browser may refuse makes it drop the whole rule (measured), so the others in the list only poison. */
+    public function testASelectorABrowserMayRefuseTurnsTheWholeListIntoPoison(): void
+    {
+        foreach ( [ 'p, span::before > .b', '.a, .a:nth-child(2)', '.a, [data-x]', 'p, :is(.b)', '.a .b, .a::before:hover', 'p, .a:blank' ] as $list ) {
+            $r = HtmlCss::stylesheet( $list . ' { color: red }' );
+            foreach ( $r['rules'] as $rule ) {
+                $this->assertTrue( $rule['poison_only'], $list );
+                $this->assertArrayNotHasKey( 'exact', $rule, $list );
+            }
+            $this->assertNotSame( [], $r['rules'], $list );
+        }
+        foreach ( [ 'p, a:hover', '.a, .a::after', 'h1, h2, .x .y', '.a, li:first-child' ] as $list ) {
+            $r = HtmlCss::stylesheet( $list . ' { color: red }' );
+            $this->assertFalse( $r['rules'][0]['poison_only'], $list );
+        }
+    }
+
+    public function testAttributeStructuralAndSiblingSelectorsArePoisonOnly(): void
+    {
+        $cases = [
             'a[href]'        => [ $this->subject( 'a', [], true ), [ 0, 1, 1 ] ],
             'li:first-child' => [ $this->subject( 'li', [], true ), [ 0, 1, 1 ] ],
-            ':root'          => [ $this->subject( null, [], true ), [ 0, 1, 0 ] ],
             ':is(h1,h2)'     => [ $this->subject( null, [], true ), [ 0, 0, 1 ] ],
-            'ul > li'        => [ $this->subject( 'li' ), [ 0, 0, 2 ] ],
+            'ul + li'        => [ $this->subject( 'li' ), [ 0, 0, 2 ] ],
             '*'              => [ $this->subject( null ), [ 0, 0, 0 ] ],
             '.a:not(#x)'     => [ $this->subject( null, [ 'a' ], true ), [ 1, 1, 0 ] ],
             'a:where(.x)'    => [ $this->subject( 'a', [], true ), [ 0, 0, 1 ] ],
@@ -79,7 +127,90 @@ final class HtmlCssTest extends HtmlTestCase
         $this->assertTrue( $r['rules'][0]['poison_only'] );
     }
 
-    public function testMediaAndSupportsBlocksArePoisonOnly(): void
+    /** Media queries are decided for ONE screen: 1280 px wide, light, motion allowed (HtmlCss::SCREEN_WIDTH). */
+    public function testMediaQueriesAreEvaluatedForTheDeclaredScreen(): void
+    {
+        $this->assertSame( 1280.0, HtmlCss::SCREEN_WIDTH );
+        $true  = [ '(min-width:768px)', 'screen', 'all', 'only screen and (max-width:1280px)', '(min-width:48em)', '(width >= 768px)',
+            '(prefers-color-scheme: light)', '(prefers-reduced-motion: no-preference)', 'print, (min-width:600px)', 'screen and (min-width:600px) and (max-width:1400px)' ];
+        $false = [ '(max-width:768px)', 'print', 'only print', '(min-width:1281px)', '(prefers-color-scheme: dark)', '(prefers-reduced-motion: reduce)', '(width < 1280px)',
+            'print and (min-width:600px)', '(max-width:600px), print', '(max-width:600px) and (orientation:landscape)' ];
+        $open  = [ '(orientation: landscape)', 'not print', '(min-height:100px)', '(max-width:600px) or (min-width:1000px)', '((min-width:600px))', '(hover: hover)',
+            '(min-width:1280.01px)', '(max-width:1279.99px)', '(min-width:600px) and (orientation:landscape)', '(max-width:100vw)', 'tv', '(600px <= width <= 1400px)' ];
+        foreach ( $true as $q ) {
+            $r = HtmlCss::stylesheet( "@media $q { p { color: red } }" );
+            $this->assertFalse( $r['rules'][0]['poison_only'], $q );
+            $this->assertSame( [], $r['ignored'], $q );
+        }
+        foreach ( $false as $q ) {
+            $r = HtmlCss::stylesheet( "@media $q { p { color: red } }" );
+            $this->assertSame( [], $r['rules'], $q );
+            $this->assertSame( [ 'media' => 1 ], $r['ignored'], $q );
+        }
+        foreach ( $open as $q ) {
+            $r = HtmlCss::stylesheet( "@media $q { p { color: red } }" );
+            $this->assertCount( 1, $r['rules'], $q );
+            $this->assertTrue( $r['rules'][0]['poison_only'], $q . ': a query this reader cannot decide only poisons' );
+        }
+        // A true block inside a false one is not read; a false one inside a true one is skipped alone.
+        $r = HtmlCss::stylesheet( '@media print { @media screen { p { color: red } } } @media screen { @media print { p { color: red } } h1 { color: red } }' );
+        $this->assertSame( [ 'h1' ], array_map( static fn( $rule ) => $rule['subject']['tag'], $r['rules'] ) );
+    }
+
+    /** A custom property declared only on :root / html, in rules that certainly apply, is a constant of the page. */
+    public function testPageWideCustomPropertiesAreWrittenOut(): void
+    {
+        $r = HtmlCss::stylesheet( ':root{--c:#123456;--p:4px 8px;--d:var(--c)} p{color:var(--c);padding:var(--p)} h1{color:var(--d)} .a{color:var(--zz)} .b{color:var(--c, red)}' );
+        $this->assertEquals( [ '--c' => '#123456', '--p' => '4px 8px', '--d' => 'var(--c)' ], $r['vars'] );
+        $this->assertSame( '#123456', $r['rules'][0]['declarations'][0]['value'] );
+        $this->assertSame( [ '4px', '8px', '4px', '8px' ], array_column( array_slice( $r['rules'][0]['declarations'], 1 ), 'value' ) );
+        $this->assertSame( '#123456', $r['rules'][1]['declarations'][0]['value'], 'a constant that names another constant' );
+        $this->assertSame( 'function', $r['rules'][2]['declarations'][0]['poison'], 'an undeclared name stays unknown' );
+        $this->assertSame( '#123456', $r['rules'][3]['declarations'][0]['value'], 'a declared constant never uses its fallback' );
+
+        // Not a constant: declared anywhere else too, registered, in a block that may not apply, escaped, or named by the caller.
+        $not = [
+            ':root{--c:#111} .dark{--c:#222} p{color:var(--c)}',
+            ':root{--c:#111} body{--c:#222} p{color:var(--c)}',
+            ':root{--c:#111} @media (orientation:landscape){:root{--c:#222}} p{color:var(--c)}',
+            ':root{--c:#111} @supports (display:grid){:root{--c:#222}} p{color:var(--c)}',
+            '@property --c{syntax:"<color>";inherits:false;initial-value:red} :root{--c:#111} p{color:var(--c)}',
+            ':root{--c:#111} .x{-\\-c:#222} p{color:var(--c)}',
+            ':root{--c:initial} p{color:var(--c)}',
+            ':root{--a:var(--b);--b:var(--a)} p{color:var(--a)}',
+        ];
+        // Tokens are never glued: var(--n)px is "5 px", which is no length (a browser agrees), never "5px".
+        $r = HtmlCss::stylesheet( ':root{--n:5} p{padding-top:var(--n)px}' );
+        $this->assertNotNull( $r['rules'][0]['declarations'][0]['poison'] );
+        $this->assertNull( $r['rules'][0]['declarations'][0]['value'] );
+        foreach ( $not as $css ) {
+            $r    = HtmlCss::stylesheet( $css );
+            $last = $r['rules'][ count( $r['rules'] ) - 1 ];
+            $this->assertSame( 'function', $last['declarations'][0]['poison'], $css );
+        }
+        $r = HtmlCss::stylesheet( ':root{--c:#111} p{color:var(--c)}', [ '--c' ] );
+        $this->assertSame( 'function', $r['rules'][ count( $r['rules'] ) - 1 ]['declarations'][0]['poison'], 'an inline style declares it' );
+        $r = HtmlCss::stylesheet( ':root{--c:#111} p{color:var(--c)}', null );
+        $this->assertSame( 'function', $r['rules'][ count( $r['rules'] ) - 1 ]['declarations'][0]['poison'], 'null = no constants at all' );
+
+        // A false media block does not count, a true one does, the later declaration wins and !important beats it.
+        $r = HtmlCss::stylesheet( ':root{--c:#111111} @media (max-width:600px){:root{--c:#222222}} @media (min-width:600px){html{--d:#333333}} :root{--e:#1 !important} :root{--e:#2}' );
+        $this->assertSame( '#111111', $r['vars']['--c'] );
+        $this->assertSame( '#333333', $r['vars']['--d'] );
+        $this->assertSame( '#1', $r['vars']['--e'] );
+    }
+
+    /** Style blocks are separate sheets: a rule left open at the end of one cannot swallow the start of the next. */
+    public function testStyleBlocksAreSeparateSheets(): void
+    {
+        $r = HtmlCss::stylesheet( '.x' . HtmlCss::SHEET_BREAK . 'p{color:red}' );
+        $this->assertSame( [ 'p' ], array_map( static fn( $rule ) => $rule['subject']['tag'], $r['rules'] ) );
+        $this->assertTrue( $r['rules'][0]['simple'] );
+        $r = HtmlCss::stylesheet( '.x p{color:blue;' . HtmlCss::SHEET_BREAK . 'h1{color:red}' );
+        $this->assertSame( [ 'p', 'h1' ], array_map( static fn( $rule ) => $rule['subject']['tag'], $r['rules'] ) );
+    }
+
+    public function testTrueMediaBlocksApplyAndSupportsBlocksArePoisonOnly(): void
     {
         $r = HtmlCss::stylesheet(
             '@media (min-width: 600px) { p { color: red; margin: 0 } h1 { font-size: 2em } }'
@@ -92,9 +223,9 @@ final class HtmlCssTest extends HtmlTestCase
         $this->assertSame( [ 'p', 'h1', null ], array_map( static fn( $rule ) => $rule['subject']['tag'], $r['rules'] ) );
         foreach ( $r['rules'] as $rule ) {
             $this->assertTrue( $rule['simple'] );
-            $this->assertTrue( $rule['poison_only'] );
         }
-        $this->assertSame( [ 'at_rule' => 2, 'external' => 1, 'media' => 3, 'property' => 1 ], $r['ignored'] );
+        $this->assertSame( [ false, false, true ], array_column( $r['rules'], 'poison_only' ), 'the media block is true at 1280 px; @supports stays undecided' );
+        $this->assertSame( [ 'at_rule' => 2, 'external' => 1, 'media' => 1, 'property' => 1 ], $r['ignored'] );
     }
 
     public function testImportantIsReadAndShorthandsExpand(): void

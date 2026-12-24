@@ -84,7 +84,7 @@ final class ProAbilities
         if ( function_exists( 'wp_register_ability_category' ) ) {
             wp_register_ability_category( self::CATEGORY, [
                 'label'       => 'JHMG AI Editor for Divi 5 Pro',
-                'description' => 'The design and safety layer for Divi\'s upcoming MCP: whole-site design QA, site-wide audits, batch undo and launch control.',
+                'description' => 'The design and safety layer for Divi MCP: whole-site design QA, site-wide audits, batch undo and launch control.',
             ] );
         }
     }

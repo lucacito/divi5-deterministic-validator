@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Harbor Coffee Roasters</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #faf6f0;
+  --ink: #2a1f17;
+  --muted: #6b5d52;
+  --accent: #b5532a;
+  --accent-dark: #8f3f1e;
+  --card: #ffffff;
+  --radius: 12px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Inter', sans-serif; color: var(--ink); background: var(--bg); line-height: 1.6; }
+.container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+h1, h2, h3 { font-family: 'Playfair Display', serif; line-height: 1.2; }
+.hero { padding: 96px 0; background: var(--ink); color: #fff; text-align: center; }
+.hero h1 { font-size: 56px; font-weight: 700; margin-bottom: 16px; }
+.hero p { font-size: 20px; color: #e8dccf; max-width: 640px; margin: 0 auto 32px; }
+.btn { display: inline-block; padding: 14px 28px; border-radius: 999px; font-weight: 600; text-decoration: none; transition: background .2s; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-dark); }
+.features { padding: 80px 0; }
+.features h2 { font-size: 36px; text-align: center; margin-bottom: 48px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.card { background: var(--card); border-radius: var(--radius); padding: 32px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+.card h3 { font-size: 22px; margin-bottom: 8px; color: var(--accent); }
+.card p { color: var(--muted); }
+.cta { padding: 80px 0; background: var(--accent); color: #fff; text-align: center; }
+.cta h2 { font-size: 40px; margin-bottom: 24px; }
+.cta .btn { background: #fff; color: var(--accent); }
+footer { padding: 32px 0; text-align: center; color: var(--muted); font-size: 14px; }
+@media (max-width: 768px) {
+  .grid { grid-template-columns: 1fr; }
+  .hero h1 { font-size: 36px; }
+}
+</style>
+</head>
+<body>
+<section class="hero">
+  <div class="container">
+    <h1>Small-batch coffee, roasted by the harbor</h1>
+    <p>Fresh beans roasted every Tuesday and delivered to your door within 48 hours.</p>
+    <a href="#shop" class="btn btn-primary">Shop this week's roast</a>
+  </div>
+</section>
+<section class="features">
+  <div class="container">
+    <h2>Why people stay with us</h2>
+    <div class="grid">
+      <div class="card"><h3>Roasted weekly</h3><p>Every bag carries its roast date, never older than seven days.</p></div>
+      <div class="card"><h3>Direct trade</h3><p>We buy from four farms we visit ourselves each year.</p></div>
+      <div class="card"><h3>Free delivery</h3><p>Orders over two bags ship free anywhere in the country.</p></div>
+    </div>
+  </div>
+</section>
+<section class="cta">
+  <div class="container">
+    <h2>Taste the difference this week</h2>
+    <a href="/subscribe" class="btn">Start a subscription</a>
+  </div>
+</section>
+<footer><div class="container"><p>&copy; 2026 Harbor Coffee Roasters. All rights reserved.</p></div></footer>
+</body>
+</html>

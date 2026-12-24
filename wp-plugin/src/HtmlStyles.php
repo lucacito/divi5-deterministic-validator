@@ -89,6 +89,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  * text and boxes render at another size than computed, so size, padding, max width and radius are unresolved there (reason effect);
  * colours are unaffected.
  *
+ * EXACT SELECTORS (2026-12-23). A rule with `exact` (HtmlCss) is matched against the element and the ancestors a browser gives it:
+ * 1 = it applies like a simple rule, 0 = it provably does not (it is not even a poison), -1 = it may (a poison, reason `selector`).
+ * The answer is -1 wherever the ancestors are not certain: an element a browser moves (displaced, fostered), anything in or below a
+ * table or math, children of a formatting element a browser clones, of meter or progress, a walk that did not start at the html
+ * element; and, in a page not known to be in standards mode, wherever a class or id matches only without regard to case. Page-wide
+ * custom properties (HtmlCss `vars`) are handed to inline declarations too; a name an inline style or a `<style media>` sheet
+ * declares is no constant. A table never claims an INHERITED alignment (a browser does not pass a `<center>`'s alignment into it).
+ *
  * FAIL CLOSED. When HtmlSource reports `repaired` (a browser would repair the markup in a way libxml2 does not), the tree walked here is
  * not the browser's: EVERY element is unresolved for every property, and the result carries `repaired` (repairedNote() is the report
  * sentence). Rules of the same subject are merged once (best-ranked declaration per property, markers or'ed: the same cascade, proven by
@@ -209,6 +217,12 @@ final class HtmlStyles
     /** @var array<string,int> subject key => rule id (rules of the same subject are merged) */
     private array $byKey = [];
     private ?float $rootSize = null;
+
+    /** The page-wide custom properties (HtmlCss::constants): name => value text. @var array<string,string> */
+    private array $vars = [];
+
+    /** Whether the walk started at an html element (only then is `:root` known to be that element). */
+    private bool $hasRoot = false;
 
     /** @var array<string,string> */
     private array $inline;
@@ -357,13 +371,16 @@ final class HtmlStyles
 
     private function readSheets( string $css, string $media ): void
     {
-        $sheet = HtmlCss::stylesheet( $css );
+        // A custom property an inline style or a sheet for some screens declares is not page-wide: var() of it stays unresolved.
+        $blocked = HtmlCss::customNames( $media . ' ' . implode( ' ; ', $this->inline ) );
+        $sheet   = HtmlCss::stylesheet( $css, $blocked );
+        $this->vars = $sheet['vars'];
         self::merge( $this->ignored, $sheet['ignored'] );
         foreach ( $sheet['rules'] as $rule ) {
             $this->addRule( $rule, false );
         }
         if ( '' !== $media ) {
-            $m = HtmlCss::stylesheet( $media );
+            $m = HtmlCss::stylesheet( $media, null );
             self::merge( $this->ignored, $m['ignored'] );
             foreach ( $m['rules'] as $rule ) {
                 self::bump( $this->ignored, 'media', count( $rule['declarations'] ) );
@@ -419,6 +436,7 @@ final class HtmlStyles
             return;
         }
         $subject = $rule['subject'];
+        $exact   = $poison ? null : ( $rule['exact'] ?? null );
         if ( $this->mergeRules ) {
             // Matching depends only on the subject (tag, id set, class set) and ranks are static, so rules of one subject are one rule:
             // the best-ranked declaration per slot, the markers or'ed. Exactly the same cascade (HtmlStylesTest proves it), less work.
@@ -426,7 +444,7 @@ final class HtmlStyles
             $classes = array_values( array_unique( $subject['classes'] ) );
             sort( $ids, SORT_STRING );
             sort( $classes, SORT_STRING );
-            $key = serialize( [ $subject['tag'], $ids, $classes ] );
+            $key = serialize( [ $subject['tag'], $ids, $classes, $exact ] );
             if ( isset( $this->byKey[ $key ] ) ) {
                 $r = &$this->rules[ $this->byKey[ $key ] ];
                 foreach ( $decls as $d ) {
@@ -446,7 +464,7 @@ final class HtmlStyles
             $decls                = $best;
             $this->byKey[ $key ] = count( $this->rules );
         }
-        $this->rules[] = [ 'subject' => $subject, 'decls' => $decls, 'effect' => $effect, 'image' => $image, 'scale' => $scale ];
+        $this->rules[] = [ 'subject' => $subject, 'decls' => $decls, 'effect' => $effect, 'image' => $image, 'scale' => $scale, 'exact' => $exact ];
         $id            = count( $this->rules ) - 1;
         if ( array() !== $subject['ids'] ) {
             $this->index['id'][ $subject['ids'][0] ][]                  = $id;
@@ -470,16 +488,21 @@ final class HtmlStyles
         $root    = $body->ownerDocument->documentElement;
         $initial = self::initialRecord();
         if ( $root instanceof \DOMElement && $root !== $body && 'html' === strtolower( $root->tagName ) ) {
-            $html             = $this->element( $root, $initial, null, $this->colorScheme );
+            $this->hasRoot    = true;
+            $html             = $this->element( $root, $initial, null, $this->colorScheme, [], true, true );
             $this->rootSize = 'unresolved' === $html['size']['state'] ? null : $html['size']['value'];
             $this->emit( $root, $html );
             $frames = [ (object) [ 'tag' => 'html', 'closed' => false ] ];
+            $anc    = [ $this->identity( $root ) ];
+            $sure   = true;
         } else {
             $html   = $initial;
             $frames = [];
+            $anc    = [];
+            $sure   = false; // the ancestors are not known
             $this->rootSize = self::DEFAULT_SIZE;
         }
-        $this->visit( $body, $html, $frames, null );
+        $this->visit( $body, $html, $frames, null, $anc, $sure );
     }
 
     /**
@@ -487,7 +510,7 @@ final class HtmlStyles
      * @param list<object>        $frames the open ancestors (tag, closed) for the browser's p and heading closing rules
      * @param ?array<string,mixed> $tableParent the record of the nearest table's parent (for fostered content)
      */
-    private function visit( \DOMElement $el, array $parent, array $frames, ?array $tableParent ): void
+    private function visit( \DOMElement $el, array $parent, array $frames, ?array $tableParent, array $anc = [], bool $sure = false ): void
     {
         $tag = strtolower( $el->tagName );
         if ( in_array( $tag, self::TABLE_PARTS, true ) && ! self::insideTable( $el ) ) {
@@ -495,7 +518,7 @@ final class HtmlStyles
             $this->emit( $el, self::phantomRecord() );
             foreach ( iterator_to_array( $el->childNodes ) as $child ) {
                 if ( $child instanceof \DOMElement ) {
-                    $this->visit( $child, $parent, $frames, $tableParent );
+                    $this->visit( $child, $parent, $frames, $tableParent, $anc, false );
                 }
             }
 
@@ -514,7 +537,7 @@ final class HtmlStyles
             $unknown = self::unknownParent( $parent );
             foreach ( iterator_to_array( $el->childNodes ) as $child ) {
                 if ( $child instanceof \DOMElement ) {
-                    $this->visit( $child, $unknown, $frames, $tableParent );
+                    $this->visit( $child, $unknown, $frames, $tableParent, $anc, false );
                 }
             }
 
@@ -558,16 +581,21 @@ final class HtmlStyles
 
         // The element's parent as the browser builds it.
         $ptag = $el->parentNode instanceof \DOMElement ? strtolower( $el->parentNode->tagName ) : '';
+        // The ancestors a selector is matched against are the browser's only where this reader models the tree exactly: not for an
+        // element a browser moves (displaced, fostered), and not in or below a table or math (rows get a tbody, cells close cells).
+        if ( $displaced || null !== $tableParent || 'table' === $tag || 'math' === $tag || isset( self::TABLE_CHILDREN[ $ptag ] ) ) {
+            $sure = false;
+        }
         if ( $displaced ) {
             $parent = self::unknownParent( $parent );
         } elseif ( isset( self::TABLE_CHILDREN[ $ptag ] ) && ! in_array( $tag, self::TABLE_CHILDREN[ $ptag ], true ) && null !== $tableParent ) {
             $parent = $tableParent; // fostered out of the table
         } else {
             if ( 'table' === $ptag && in_array( $tag, [ 'tr', 'td', 'th' ], true ) ) {
-                $parent = $this->element( null, $parent, 'tbody', false );
+                $parent = $this->element( null, $parent, 'tbody', false, [], false );
             }
             if ( in_array( $ptag, [ 'table', 'thead', 'tbody', 'tfoot' ], true ) && in_array( $tag, [ 'td', 'th' ], true ) ) {
-                $parent = $this->element( null, $parent, 'tr', false );
+                $parent = $this->element( null, $parent, 'tr', false, [], false );
             }
         }
 
@@ -576,7 +604,7 @@ final class HtmlStyles
             // in math, inherited size, weight, family and align are unknown; the colour inherits normally (measured).
             $parent = self::mathParent( $parent );
         }
-        $rec = $this->element( $el, $parent, null, false );
+        $rec = $this->element( $el, $parent, null, false, $anc, $sure );
         $this->emit( $el, $rec );
 
         $childFrames   = $frames;
@@ -585,9 +613,12 @@ final class HtmlStyles
         // (measured: initial values), so they get an unknown parent.
         $forChildren   = ( $clone || 'meter' === $tag || 'progress' === $tag ) ? self::unknownParent( $rec ) : $rec;
         $childTable    = 'table' === $tag ? $parent : $tableParent;
+        $childSure     = $sure && ! $clone && 'meter' !== $tag && 'progress' !== $tag;
+        $childAnc      = $anc;
+        array_unshift( $childAnc, $this->identity( $el ) ); // nearest ancestor first
         foreach ( iterator_to_array( $el->childNodes ) as $child ) {
             if ( $child instanceof \DOMElement ) {
-                $this->visit( $child, $forChildren, $childFrames, $childTable );
+                $this->visit( $child, $forChildren, $childFrames, $childTable, $childAnc, $childSure );
             }
         }
     }
@@ -652,7 +683,7 @@ final class HtmlStyles
      * @param array<string,mixed> $parent
      * @return array<string,mixed> the internal record (inherited properties carry `ua` and `kw` flags)
      */
-    private function element( ?\DOMElement $el, array $parent, ?string $virtual, bool $forcedEffect ): array
+    private function element( ?\DOMElement $el, array $parent, ?string $virtual, bool $forcedEffect, array $anc = [], bool $sure = false, bool $isRoot = false ): array
     {
         if ( $this->stopped ) {
             return self::phantomRecord();
@@ -662,15 +693,10 @@ final class HtmlStyles
         $ids     = [];
         $classes = [];
         if ( null !== $el ) {
-            $id = $this->cut[ $path ]['id'] ?? $el->getAttribute( 'id' );
-            if ( '' !== $id ) {
-                $ids[] = $id;
-            }
-            $class   = $this->cut[ $path ]['class'] ?? $el->getAttribute( 'class' );
-            $classes = array_values( array_unique( preg_split( '/[\x09\x0A\x0C\x0D\x20]+/', $class, -1, PREG_SPLIT_NO_EMPTY ) ?: [] ) );
+            [ $ids, $classes ] = $this->idsAndClasses( $el, $path );
         }
 
-        [ $best, $effect, $image, $scale ] = $this->cascade( $tag, $ids, $classes, null !== $el ? $path : null );
+        [ $best, $effect, $image, $scale ] = $this->cascade( $tag, $ids, $classes, null !== $el ? $path : null, $anc, $sure, $isRoot );
         if ( $this->stopped ) {
             return self::phantomRecord(); // the work budget ran out on this element
         }
@@ -690,6 +716,11 @@ final class HtmlStyles
         if ( ! $this->standards && 'table' === $tag && null === ( $best['color'] ?? null )
             && ( null === $this->bodyColor || $rec['color']['state'] !== $this->bodyColor['state'] || $rec['color']['value'] !== $this->bodyColor['value'] ) ) {
             $rec['color'] = self::rec( 'unresolved', null, 'unresolved' ); // quirks: a table takes the body's colour, not its parent's
+        }
+        if ( 'table' === $tag && null === ( $best['align'] ?? null ) && 'initial' !== $rec['align']['state'] ) {
+            // A browser does not let a table inherit the alignment a <center> gives (measured: it computes `start`), and the
+            // record does not say where an inherited alignment came from, so a table never claims an inherited one.
+            $rec['align'] = self::rec( 'unresolved', null, 'unresolved' );
         }
         if ( 'body' === $tag && null !== $el ) {
             $this->bodyColor = $rec['color'];
@@ -751,7 +782,7 @@ final class HtmlStyles
      * @param list<string> $classes
      * @return array{0: array<string,array{0:string,1:?string,2:?string,3:list<int>}>, 1: bool, 2: bool}
      */
-    private function cascade( string $tag, array $ids, array $classes, ?string $path ): array
+    private function cascade( string $tag, array $ids, array $classes, ?string $path, array $anc = [], bool $sure = false, bool $isRoot = false ): array
     {
         $best   = [];
         $effect = false;
@@ -817,6 +848,24 @@ final class HtmlStyles
             if ( ! $match && ! $quirk ) {
                 continue;
             }
+            if ( null !== $rule['exact'] ) {
+                // A selector this reader matches exactly: it applies, provably does not, or (where the tree or the mode is not
+                // known) may: then it is a poison, as every compound selector was before.
+                $this->steps += count( $anc ) + 1;
+                if ( $quirk ) {
+                    // The subject matches only without regard to case: in quirks mode the rule may apply, in standards mode it does not.
+                    $verdict = 0 === $this->exactMatch( $rule['exact'], $isRoot, $anc, $sure, true ) ? 0 : -1;
+                } else {
+                    $verdict = $this->exactMatch( $rule['exact'], $isRoot, $anc, $sure, false );
+                    if ( 0 === $verdict && ! $this->standards && 0 !== $this->exactMatch( $rule['exact'], $isRoot, $anc, $sure, true ) ) {
+                        $verdict = -1;
+                    }
+                }
+                if ( 0 === $verdict ) {
+                    continue;
+                }
+                $quirk = -1 === $verdict;
+            }
             $effect = $effect || $rule['effect'];
             $image  = $image || $rule['image'];
             $scale  = $scale || $rule['scale'];
@@ -833,7 +882,7 @@ final class HtmlStyles
             // Inline declarations.
             $text = $this->inline[ $path ] ?? null;
             if ( is_string( $text ) && '' !== $text ) {
-                foreach ( HtmlCss::declarations( $text, $this->ignored ) as $k => $d ) {
+                foreach ( HtmlCss::declarations( $text, $this->ignored, $this->vars ) as $k => $d ) {
                     if ( 'effect' === $d['property'] ) {
                         $effect = true;
                         continue;
@@ -907,6 +956,107 @@ final class HtmlStyles
         }
         foreach ( $subject['classes'] as $class ) {
             if ( ! isset( $classes[ $class ] ) ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** The id and class tokens of an element (the whole attribute values, HtmlSource cut_attrs). @return array{0:list<string>,1:list<string>} */
+    private function idsAndClasses( \DOMElement $el, string $path ): array
+    {
+        $ids = [];
+        $id  = $this->cut[ $path ]['id'] ?? $el->getAttribute( 'id' );
+        if ( '' !== $id ) {
+            $ids[] = $id;
+        }
+        $class   = $this->cut[ $path ]['class'] ?? $el->getAttribute( 'class' );
+        $classes = array_values( array_unique( preg_split( '/[\x09\x0A\x0C\x0D\x20]+/', $class, -1, PREG_SPLIT_NO_EMPTY ) ?: [] ) );
+
+        return [ $ids, $classes ];
+    }
+
+    /** What a selector compound is matched against, for an ancestor. @return array<string,mixed> */
+    private function identity( \DOMElement $el ): array
+    {
+        [ $ids, $classes ] = $this->idsAndClasses( $el, (string) $el->getNodePath() );
+
+        return [
+            'tag'      => strtolower( $el->tagName ),
+            'ids'      => array_fill_keys( $ids, true ),
+            'classes'  => array_fill_keys( $classes, true ),
+            'lids'     => array_fill_keys( array_map( [ self::class, 'lower' ], $ids ), true ),
+            'lclasses' => array_fill_keys( array_map( [ self::class, 'lower' ], $classes ), true ),
+            'root'     => $el === $el->ownerDocument->documentElement,
+        ];
+    }
+
+    /**
+     * An exact selector (HtmlCss `exact`) against an element whose own compound already matches: 1 = it matches, 0 = it does not,
+     * -1 = it may (the ancestors are not the browser's for sure, or no html element was walked for `:root`).
+     *
+     * @param array{root:bool, chain:list<array<string,mixed>>} $exact
+     * @param list<array<string,mixed>> $anc the ancestors, nearest first
+     * @param bool $ci compare the ancestors' ids and classes ASCII case-insensitively (quirks mode)
+     */
+    private function exactMatch( array $exact, bool $isRoot, array $anc, bool $sure, bool $ci ): int
+    {
+        if ( $exact['root'] ) {
+            if ( ! $this->hasRoot ) {
+                return -1;
+            }
+            if ( ! $isRoot ) {
+                return 0;
+            }
+        }
+        if ( array() === $exact['chain'] ) {
+            return 1;
+        }
+        if ( ! $sure ) {
+            return -1;
+        }
+        $memo = [];
+
+        return self::chainFrom( $exact['chain'], 0, $anc, 0, $ci, $memo ) ? 1 : 0;
+    }
+
+    /**
+     * Whether the compounds from $k on match ancestors from index $j on (a child combinator takes exactly $j, a descendant one any later).
+     *
+     * @param list<array<string,mixed>> $chain @param list<array<string,mixed>> $anc @param array<string,bool> $memo
+     */
+    private static function chainFrom( array $chain, int $k, array $anc, int $j, bool $ci, array &$memo ): bool
+    {
+        if ( $k >= count( $chain ) ) {
+            return true;
+        }
+        $key = $k . ':' . $j;
+        if ( isset( $memo[ $key ] ) ) {
+            return $memo[ $key ];
+        }
+        $last = '>' === $chain[ $k ]['comb'] ? min( $j, count( $anc ) - 1 ) : count( $anc ) - 1;
+        $hit  = false;
+        for ( $m = $j; $m <= $last && ! $hit; $m++ ) {
+            $hit = self::compoundMatches( $chain[ $k ], $anc[ $m ], $ci ) && self::chainFrom( $chain, $k + 1, $anc, $m + 1, $ci, $memo );
+        }
+
+        return $memo[ $key ] = $hit;
+    }
+
+    /** @param array<string,mixed> $c one compound of a chain @param array<string,mixed> $a an ancestor identity */
+    private static function compoundMatches( array $c, array $a, bool $ci ): bool
+    {
+        if ( ( null !== $c['tag'] && $c['tag'] !== $a['tag'] ) || ( $c['root'] && ! $a['root'] ) ) {
+            return false;
+        }
+        foreach ( $c['ids'] as $id ) {
+            if ( ! ( $ci ? isset( $a['lids'][ self::lower( $id ) ] ) : isset( $a['ids'][ $id ] ) ) ) {
+                return false;
+            }
+        }
+        foreach ( $c['classes'] as $class ) {
+            if ( ! ( $ci ? isset( $a['lclasses'][ self::lower( $class ) ] ) : isset( $a['classes'][ $class ] ) ) ) {
                 return false;
             }
         }

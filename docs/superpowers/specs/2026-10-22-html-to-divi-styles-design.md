@@ -201,3 +201,49 @@ Found by the styles work (the property test and the new fixtures); in every case
 ### The owner's release-time readme changes (NOT applied)
 
 `wp-plugin/readme.txt` still says "colors and fonts are not converted yet" on lines 82, 246 and 302; `tests/HtmlToDiviDocsTest.php` excludes the readme on purpose and checks that `docs/release-4.14.0-draft.md` names each such line. The proposed replacement sentences and the changelog lines (styles and the parser fixes, in user-facing wording) are in that draft.
+
+### Addendum 2026-12-23: real pages (branch `feat/html-real-pages`, unreleased)
+
+Why: Divi released its own MCP on 2026-12-23. People in the Divi groups ask whether a site an assistant built as HTML on their
+computer can become a Divi site, and whether the result uses native Divi settings without extra CSS. Measured on a typical
+assistant-built landing page (custom properties on `:root`, `.hero h1`-style selectors, one phone media block): the converter kept
+every word and link but carried 0 colours and 0 backgrounds, because all three constructs were poison-only.
+
+Built (same soundness rule: a carried value equals what a browser computes for the CSS in the supplied HTML):
+
+1. Page-wide custom properties: a `--x` declared only on `:root` / `html` in rules that certainly apply is a constant; `var(--x)` is
+   written out as tokens. Anything else that declares the name (another rule, an inline style, a `<style media>` sheet, `@property`,
+   an escape anywhere) makes it unknown again.
+2. Media queries decided for one declared screen (`HtmlCss::SCREEN_WIDTH` 1280 px, light, motion allowed): true blocks are read,
+   false blocks skipped, everything else (and a threshold within one pixel of 1280) stays poison-only.
+3. Exact selectors: tags, ids, classes and `:root` with descendant and child combinators are matched against the browser's ancestors
+   (applies / provably does not / may). `*` stays poison-only on purpose (carrying a `* {padding:0}` reset would strip Divi's own
+   spacing while margins are not carried).
+4. `<style>` blocks are separate sheets (`HtmlCss::SHEET_BREAK`).
+
+Soundness gaps the differential run found and that were fixed (the first four existed before this work, in released versions; the owner should put them in the release notes):
+
+- One selector of a list that a browser refuses makes it drop the whole rule (`p, span::before > .b {…}`): the other selectors of
+  such a list now only poison.
+- A table took the alignment of a `<center>` around it; a browser gives it `start`. A table no longer claims an inherited alignment.
+- `</h2>` closes the nearest open heading of ANY level through whatever is open in it; after a heading that a later heading closed,
+  the tree differed from libxml2's and nothing said so. The repairs scan now follows the browser for headings (`misnest`).
+- A `<p>` closed by a block through an open `<span>` (or any element whose name is also open outside the p): libxml2 gives the later
+  `</span>` to the outer element. Now `misnest` (styles off for the page).
+- A width threshold a fraction of a pixel from 1280 (`max-width:1279.99px`): browsers round the comparison; now undecided.
+
+Proof: `scripts/html-styles-generate-cases.cjs` (hand-written, element-pair and seeded random cases) and
+`scripts/html-styles-differential.cjs` (Chromium 149, a fresh document per case, 1280 px, light, offline), recorded by
+`scripts/html-styles-record.php`. Final runs: the first corpus 1,487 cases 9,918 of 9,920 values equal (the two are the known BOM
+case, which `setContent` cannot measure), 444 hand-written cases 6,519 values, the full element-pair matrix 14,792 cases 239,343
+values, 15,000 random pages about 205,000 values: 0 different. 689 of the new cases are pinned in
+`tests/Support/html-styles-browser-cases-2.php` (9,796 values); 33 expectations of the first corpus moved from "unresolved" to a
+value. New fixture `14-styled-ai-page` with both goldens; `14-styled-hostile.layout.txt` changed deliberately (the h1 takes the 72px
+of its true media block, `a.btn` its radius); every `*.none.layout.txt` golden is unchanged.
+
+Known limits of the addendum: phone and tablet values of the source are not carried (desktop only); gradients, alpha colours and
+`hsl()` are still not carried (a gradient hero keeps no background, so its text colour is dropped with it); a class- or
+attribute-switched theme (`.dark{--x}`) makes those properties unknown; `<style media>` sheets are not evaluated; two-sided range
+queries (`600px <= width <= 1400px`) are undecided; the 64-step bound of the new paragraph check reports very deep nesting above
+an open `<p>` as too deep (styles off). The live gate `make verify-html-to-divi` has NOT been run for this work (Docker was down).
+

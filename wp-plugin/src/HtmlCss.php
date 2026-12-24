@@ -12,6 +12,31 @@ if ( ! defined( 'ABSPATH' ) ) {
  * A small, pure, deterministic CSS reader for html_to_divi (styles=basic). It reads CSS text and CSS values; it never
  * evaluates, fetches or writes anything, and it never throws: hostile input only produces counted "ignored" reasons.
  *
+ * REAL PAGES (2026-12-23): three constructs that pages written by an assistant use everywhere are now read instead of only
+ * poisoning. Each was compared with Chromium (see tests/Support/html-styles-browser-cases-2.php).
+ * - PAGE-WIDE CUSTOM PROPERTIES. `--x` is a constant when EVERY declaration of it stands directly in a top-level rule whose selector
+ *   list is only `:root` / `html` (or in such a rule inside media blocks that are true), nothing else declares it (no other rule, no
+ *   inline style, no `<style media>` sheet: the caller passes those names as $blocked; null = no constants at all), no @property
+ *   exists, no backslash stands outside a string in any sheet (an escape can spell `--`), no cap was hit, and its value is plain
+ *   (balanced, no CSS-wide keyword, no `!`, braces or backslash). `var(--x)` is then written out as tokens, with a space on each side
+ *   (never glued: `var(--n)px` is `5 px`). An unknown name, a loop, `var(` glued to an identifier, or a result over MAX_VALUE stays
+ *   the poison `function`. A declared constant never uses the fallback; an undeclared name is never resolved from its fallback.
+ *   `stylesheet()` returns the constants as `vars`; `declarations()` takes them for inline styles.
+ * - MEDIA QUERIES are decided for ONE declared screen: SCREEN_WIDTH px wide, light colour scheme, motion allowed, 16 px per em.
+ *   Read: the types screen / all / print, `only`, `and`, comma lists, (min-width), (max-width), (width), one-sided range forms,
+ *   (prefers-color-scheme), (prefers-reduced-motion). A true block is read as if its rules stood outside it; a false block is
+ *   skipped (one `media` count); `not`, `or`, nested brackets, any other feature and a width threshold less than one pixel from the
+ *   screen width are UNDECIDED: the block's rules only poison, as before.
+ * - EXACT SELECTORS. A selector whose every compound is only a tag, ids, classes and `:root`, linked by descendant or child
+ *   combinators, carries `exact` => {root, chain: [{tag, ids, classes, root, comb} ...]} (the chain runs right to left and leaves the
+ *   subject out) and poison_only = false. HtmlStyles matches it against the element and its ancestors: it applies, provably does
+ *   not, or (where the ancestors are not certain) only poisons. `*` stays poison-only on purpose. A compound left of the subject
+ *   that is only a user-action state (`.card:hover .title`) yields no rule. ONE selector of a list that a browser may refuse (a
+ *   pseudo-class with arguments or outside SURE_CLASSES, an attribute selector, anything after a pseudo-element ...) turns every
+ *   other selector of the list into a poison: a browser drops the WHOLE rule for one invalid selector (measured).
+ * - SHEETS. `<style>` blocks arrive joined by SHEET_BREAK and are parsed one by one, so a rule left open at the end of one block
+ *   cannot swallow the start of the next.
+ *
  * CONTRACT FOR THE CASCADE (HtmlStyles must follow it; "no false carry": a value is carried only if a browser would use it)
  * - Candidates for an element and a property: the declarations of every rule whose subject could match the element (a rule
  *   with poison_only = false APPLIES; a poison_only rule never applies but may match, so its entries are POISON candidates
@@ -148,6 +173,18 @@ final class HtmlCss
 
     /** The sentinel specificity of a poison whose real rank cannot be known. */
     public const MAX_SPECIFICITY = [ PHP_INT_MAX, 0, 0 ];
+
+    /** Between the texts of two style elements in the CSS HtmlSource hands over: each one is read as a sheet of its own. */
+    public const SHEET_BREAK = "\n\x00\n";
+
+    /**
+     * The screen a media query is evaluated for: 1280 px wide, light scheme, motion allowed, a 16 px default font (the screen the
+     * differential harness measures). A query this reader can decide is applied or skipped; any other stays poison-only.
+     */
+    public const SCREEN_WIDTH = 1280.0;
+
+    /** The page-wide custom properties of the sheet being read (name => value text); see constants(). @var array<string,string> */
+    private static array $vars = [];
 
     /** The 148 CSS named colours (CSS Color 4), lowercase name => #rrggbb ('transparent' is not in it). */
     public const NAMED = [
@@ -325,6 +362,15 @@ final class HtmlCss
     private const USER_ACTION = [ 'hover', 'focus', 'active', 'visited', 'focus-visible', 'focus-within' ];
 
     /** Single-colon spellings of pseudo-elements. */
+    /**
+     * Pseudo-classes (without arguments) and pseudo-elements every current browser reads. A selector that uses anything else may be
+     * invalid in the browser, and one invalid selector makes a browser drop the WHOLE rule (measured), so in a list it turns the other
+     * selectors into "may apply" (see selectors()).
+     */
+    private const SURE_CLASSES  = [ 'hover', 'focus', 'active', 'visited', 'link', 'any-link', 'focus-visible', 'focus-within', 'first-child', 'last-child',
+        'only-child', 'first-of-type', 'last-of-type', 'only-of-type', 'root', 'empty', 'checked', 'disabled', 'enabled', 'target' ];
+    private const SURE_ELEMENTS = [ 'before', 'after', 'first-line', 'first-letter', 'placeholder', 'selection', 'marker' ];
+
     private const LEGACY_ELEMENTS = [ 'before', 'after', 'first-line', 'first-letter' ];
 
     /** Pseudo-class names a browser knows (a vendor-prefixed name is accepted separately). */
@@ -380,7 +426,7 @@ final class HtmlCss
      *                ONLY user-action pseudo-classes yields no rule at all (`pseudo_state`). Rules without a read
      *                declaration are not kept.
      */
-    public static function stylesheet( string $css ): array
+    public static function stylesheet( string $css, ?array $blocked = [] ): array
     {
         $ctx    = [ 'rules' => [], 'ignored' => [], 'full' => false, 'limit' => self::MAX_RULES, 'visits' => 0, 'subjects' => 0, 'covered' => false, 'scope' => 0 ];
         $capped = strlen( $css ) > self::MAX_CSS_BYTES;
@@ -389,13 +435,27 @@ final class HtmlCss
             $css = substr( $css, 0, self::MAX_CSS_BYTES );
             self::bump( $ctx['ignored'], 'css_cap' );
         }
-        self::ruleList( self::clean( $css ), $ctx, 0, false, false );
+        // One style element is one sheet: a rule left open at the end of one never swallows the next (SHEET_BREAK, written by HtmlSource).
+        $sheets = [];
+        foreach ( explode( self::SHEET_BREAK, $css ) as $sheet ) {
+            $sheets[] = self::clean( $sheet );
+        }
+        $vars       = $capped ? [] : self::constants( $sheets, $blocked );
+        $before     = self::$vars;
+        self::$vars = $vars;
+        try {
+            foreach ( $sheets as $sheet ) {
+                self::ruleList( $sheet, $ctx, 0, false, false );
+            }
+        } finally {
+            self::$vars = $before;
+        }
         if ( $capped ) {
             self::cover( $ctx );
         }
         ksort( $ctx['ignored'] );
 
-        return [ 'rules' => $ctx['rules'], 'ignored' => $ctx['ignored'] ];
+        return [ 'rules' => $ctx['rules'], 'ignored' => $ctx['ignored'], 'vars' => $vars ];
     }
 
     /**
@@ -409,14 +469,20 @@ final class HtmlCss
      * @param array<string,int> $ignored receives the counted reasons
      * @return list<array{property:string, value:?string, important:bool, poison:?string}>  poison = the reason, value null
      */
-    public static function declarations( string $block, array &$ignored ): array
+    public static function declarations( string $block, array &$ignored, array $vars = [] ): array
     {
         $capped = strlen( $block ) > self::MAX_CSS_BYTES;
         if ( $capped ) {
             $block = substr( $block, 0, self::MAX_CSS_BYTES );
             self::bump( $ignored, 'css_cap' );
         }
-        $r      = self::readBody( self::clean( $block ), $ignored );
+        $before     = self::$vars;
+        self::$vars = $vars;
+        try {
+            $r = self::readBody( self::clean( $block ), $ignored );
+        } finally {
+            self::$vars = $before;
+        }
         $out    = $r['decls'];
         $unsure = $capped ? self::ALL : $r['unsure'];
         foreach ( self::poisons( $unsure, 'unresolved', true ) as $d ) {
@@ -574,6 +640,396 @@ final class HtmlCss
     }
 
     // ---------------------------------------------------------------
+    // Page-wide custom properties and media queries
+    // ---------------------------------------------------------------
+
+    /**
+     * The custom property names a text declares, as far as a plain scan can tell (too many is safe: such a name is never a constant).
+     * null = the text holds a backslash outside a string, which can spell any name: no custom property may be trusted.
+     *
+     * @return ?list<string>
+     */
+    public static function customNames( string $text ): ?array
+    {
+        $text = self::clean( $text );
+        if ( self::hasEscape( $text ) ) {
+            return null;
+        }
+
+        return self::declaredNames( $text );
+    }
+
+    /** @return list<string> */
+    private static function declaredNames( string $text ): array
+    {
+        if ( false === strpos( $text, '--' ) || false === preg_match_all( '/(--[A-Za-z0-9_\x80-\xff-]*)[ \t\n\r\f]*:/', $text, $m ) ) {
+            return [];
+        }
+
+        return array_values( array_unique( $m[1] ) );
+    }
+
+    /** A backslash outside a string (an escape can spell a property name, an at-rule name or a selector). */
+    private static function hasEscape( string $s ): bool
+    {
+        $n = strlen( $s );
+        $i = 0;
+        while ( $i < $n ) {
+            $i += strcspn( $s, "\"'\\", $i );
+            if ( $i >= $n ) {
+                break;
+            }
+            if ( '\\' === $s[ $i ] ) {
+                return true;
+            }
+            $i = self::stringEnd( $s, $i );
+        }
+
+        return false;
+    }
+
+    /**
+     * The PAGE-WIDE CONSTANTS: custom properties that have one value on every element, so that var(--x) can be read as written out.
+     * --x is one when EVERY declaration of it in the given sheets stands directly in a top-level rule whose selector list is only
+     * `:root` and `html` (or in such a rule inside media blocks that are true on SCREEN_WIDTH), no inline style or other sheet declares
+     * it ($blocked), and its value is plain text with balanced brackets that is not a CSS-wide keyword. A custom property inherits, so
+     * every element then has the root's value. The winner among several root declarations is the cascade's (importance, specificity,
+     * order). Anything else (a declaration under another selector, in a nested rule, in @supports/@layer/keyframes or a media block
+     * that is false or cannot be decided ... , an @property rule, a backslash outside a string, a cap) leaves the name out, and a
+     * var() of it stays a poison.
+     *
+     * @param list<string> $sheets cleaned sheet texts
+     * @param ?list<string> $blocked names declared outside these sheets; null = trust none
+     * @return array<string,string>
+     */
+    private static function constants( array $sheets, ?array $blocked ): array
+    {
+        if ( null === $blocked ) {
+            return [];
+        }
+        $st = [ 'cand' => [], 'dirty' => array_fill_keys( $blocked, true ), 'order' => 0, 'off' => false ];
+        foreach ( $sheets as $sheet ) {
+            if ( self::hasEscape( $sheet ) ) {
+                return []; // an escape can spell "--" itself
+            }
+        }
+        foreach ( $sheets as $sheet ) {
+            if ( false === strpos( $sheet, '--' ) ) {
+                continue;
+            }
+            self::scanVars( $sheet, $st, 0 );
+            if ( $st['off'] ) {
+                return [];
+            }
+        }
+        $best = [];
+        foreach ( $st['cand'] as $c ) {
+            $cur = $best[ $c['name'] ] ?? null;
+            if ( null === $cur || $c['rank'] > $cur['rank'] ) {
+                $best[ $c['name'] ] = $c;
+            }
+        }
+        $out = [];
+        foreach ( $best as $name => $c ) {
+            if ( ! isset( $st['dirty'][ $name ] ) && null !== $c['value'] ) {
+                $out[ $name ] = $c['value'];
+            }
+        }
+        ksort( $out, SORT_STRING );
+
+        return $out;
+    }
+
+    /** Walks a sheet the way ruleList does and collects the root declarations and the names declared anywhere else. @param array<string,mixed> $st */
+    private static function scanVars( string $s, array &$st, int $depth ): void
+    {
+        $n = strlen( $s );
+        $i = 0;
+        while ( $i < $n ) {
+            $i += strspn( $s, " \t\n\r\f", $i );
+            if ( $i >= $n ) {
+                break;
+            }
+            if ( '@' === $s[ $i ] ) {
+                $j    = $i + 1;
+                $j   += strspn( $s, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_', $j );
+                $name = strtolower( substr( $s, $i + 1, $j - $i - 1 ) );
+                $end  = self::scanTo( $s, $j, ';{' );
+                if ( $end >= $n || ';' === $s[ $end ] ) {
+                    $i = $end + 1;
+                    continue;
+                }
+                $close = self::findClose( $s, $end );
+                $inner = substr( $s, $end + 1, $close - $end - 1 );
+                $truth = 'media' === $name ? self::mediaTruth( substr( $s, $j, $end - $j ) ) : null;
+                if ( 'property' === $name ) {
+                    $st['off'] = true; // a registered custom property may not inherit and has its own initial value
+
+                    return;
+                }
+                if ( true === $truth && $depth < self::MAX_DEPTH ) {
+                    self::scanVars( $inner, $st, $depth + 1 );
+                } elseif ( false !== $truth ) {
+                    self::dirty( $st, $inner );
+                }
+                $i = $close + 1;
+                continue;
+            }
+            $open = self::scanTo( $s, $i, '{' );
+            if ( $open >= $n ) {
+                break;
+            }
+            $close = self::findClose( $s, $open );
+            $spec  = self::rootList( substr( $s, $i, $open - $i ) );
+            $body  = substr( $s, $open + 1, $close - $open - 1 );
+            $i     = $close + 1;
+            if ( null === $spec ) {
+                self::dirty( $st, $body );
+                continue;
+            }
+            $overflow = false;
+            foreach ( self::splitBody( $body, $overflow ) as $item ) {
+                if ( 'decl' !== $item[0] ) {
+                    self::dirty( $st, $item[1] . '{' . ( $item[2] ?? '' ) );
+                    continue;
+                }
+                $text  = trim( $item[1] );
+                $colon = self::scanTo( $text, 0, ':' );
+                $name  = trim( substr( $text, 0, $colon ) );
+                if ( $colon >= strlen( $text ) || 1 !== preg_match( '/^--[A-Za-z0-9_\x80-\xff-]+$/', $name ) ) {
+                    self::dirty( $st, $text ); // not a custom property declaration this reader is sure of
+                    continue;
+                }
+                $value     = trim( substr( $text, $colon + 1 ) );
+                $important = false;
+                if ( 'important' === strtolower( substr( $value, -9 ) ) ) {
+                    $before = rtrim( substr( $value, 0, -9 ) );
+                    if ( '' !== $before && '!' === substr( $before, -1 ) ) {
+                        $important = true;
+                        $value     = rtrim( substr( $before, 0, -1 ) );
+                    }
+                }
+                $st['cand'][] = [ 'name' => $name, 'value' => self::plainValue( $value ) ? $value : null,
+                    'rank' => [ $important ? 1 : 0, $spec[0], $spec[1], $spec[2], $st['order']++ ] ];
+            }
+            if ( $overflow ) {
+                $st['off'] = true; // declarations past the cap were not seen
+
+                return;
+            }
+        }
+    }
+
+    /** @param array<string,mixed> $st */
+    private static function dirty( array &$st, string $text ): void
+    {
+        foreach ( self::declaredNames( $text ) as $name ) {
+            $st['dirty'][ $name ] = true;
+        }
+    }
+
+    /** The specificity of a selector list made only of `:root` and `html` items, or null for any other list. @return ?list<int> */
+    private static function rootList( string $prelude ): ?array
+    {
+        $best = null;
+        foreach ( explode( ',', $prelude ) as $item ) {
+            $item = strtolower( trim( $item ) );
+            if ( ':root' === $item ) {
+                $spec = [ 0, 1, 0 ];
+            } elseif ( 'html' === $item ) {
+                $spec = [ 0, 0, 1 ];
+            } else {
+                return null;
+            }
+            $best = null === $best ? $spec : self::maxSpec( $best, $spec );
+        }
+
+        return $best;
+    }
+
+    /** A custom property value this reader will write out: not empty, not a CSS-wide keyword, balanced, no "!" or braces, short. */
+    private static function plainValue( string $v ): bool
+    {
+        if ( '' === $v || strlen( $v ) > self::MAX_VALUE || in_array( strtolower( $v ), [ ...self::WIDE, 'default' ], true ) ) {
+            return false;
+        }
+        $n     = strlen( $v );
+        $stack = [];
+        $i     = 0;
+        while ( $i < $n ) {
+            $i += strcspn( $v, "\"'\\()[]{}!;", $i );
+            if ( $i >= $n ) {
+                break;
+            }
+            $c = $v[ $i ];
+            if ( '"' === $c || "'" === $c ) {
+                $j = self::stringEnd( $v, $i );
+                if ( $j <= $i + 1 || $v[ $j - 1 ] !== $c ) {
+                    return false; // a string that never closes
+                }
+                $i = $j;
+                continue;
+            }
+            if ( '(' === $c ) {
+                $stack[] = ')';
+            } elseif ( '[' === $c ) {
+                $stack[] = ']';
+            } elseif ( ')' === $c || ']' === $c ) {
+                if ( array() === $stack || array_pop( $stack ) !== $c ) {
+                    return false;
+                }
+            } else {
+                return false; // a backslash, a brace, "!" or ";"
+            }
+            ++$i;
+        }
+
+        return array() === $stack;
+    }
+
+    /**
+     * $value with every var() of a page-wide constant written out, or null when any var() cannot be (an unknown or changing name, a
+     * var( glued to another token, a url(), a backslash, a loop). The text is put in with a space on each side: a var() is replaced
+     * by its tokens, never glued to its neighbours (5 and px stay two tokens).
+     */
+    private static function substitute( string $value ): ?string
+    {
+        if ( array() === self::$vars || false !== strpos( $value, '\\' ) ) {
+            return null;
+        }
+        for ( $round = 0; $round < 64; $round++ ) {
+            $n   = strlen( $value );
+            $at  = -1;
+            $i   = 0;
+            while ( $i < $n ) {
+                $i += strcspn( $value, "\"'vVuU", $i );
+                if ( $i >= $n ) {
+                    break;
+                }
+                $c = $value[ $i ];
+                if ( '"' === $c || "'" === $c ) {
+                    $i = self::stringEnd( $value, $i );
+                    continue;
+                }
+                $word = strtolower( substr( $value, $i, 4 ) );
+                if ( 'url(' === $word ) {
+                    return null;
+                }
+                if ( 'var(' === $word ) {
+                    $prev = $i > 0 ? $value[ $i - 1 ] : ' ';
+                    if ( ctype_alnum( $prev ) || '_' === $prev || '-' === $prev || ord( $prev ) >= 128 ) {
+                        return null; // part of a longer name: not the var() function
+                    }
+                    $at = $i;
+                    break;
+                }
+                ++$i;
+            }
+            if ( $at < 0 ) {
+                return trim( $value );
+            }
+            $end = self::scanTo( $value, $at + 4, ')' );
+            if ( $end >= $n ) {
+                return null;
+            }
+            $name = trim( self::splitTop( substr( $value, $at + 4, $end - $at - 4 ), ',' )[0] );
+            if ( ! isset( self::$vars[ $name ] ) ) {
+                return null;
+            }
+            $value = substr( $value, 0, $at ) . ' ' . self::$vars[ $name ] . ' ' . substr( $value, $end + 1 );
+            if ( strlen( $value ) > self::MAX_VALUE ) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether a media query list is true on the screen this reader answers for (SCREEN_WIDTH wide, light, motion allowed), false, or
+     * null when it cannot tell. Read: the types screen, all and print; (min-width), (max-width), (width) and the range forms
+     * (width >= N), (N <= width) in px, em or rem (16 px each, as in a media query); (prefers-color-scheme) and
+     * (prefers-reduced-motion); `only`; `and`; a comma list. Everything else (not, or, height, orientation, hover, resolution ...) is null.
+     */
+    private static function mediaTruth( string $prelude ): ?bool
+    {
+        $prelude = strtolower( trim( $prelude ) );
+        if ( '' === $prelude ) {
+            return true;
+        }
+        if ( strlen( $prelude ) > self::MAX_VALUE || 1 !== preg_match( '/^[a-z0-9 \t\n\r\f().,:<>=-]+$/', $prelude ) ) {
+            return null;
+        }
+        $any = false; // a query that cannot be decided
+        foreach ( explode( ',', $prelude ) as $query ) {
+            $truth = self::queryTruth( trim( $query ) );
+            if ( true === $truth ) {
+                return true;
+            }
+            $any = $any || null === $truth;
+        }
+
+        return $any ? null : false;
+    }
+
+    private static function queryTruth( string $query ): ?bool
+    {
+        // Only a plain conjunction is read: no `not`, no `or`, no brackets inside brackets (they change what a false part means).
+        if ( 1 === preg_match( '/(?<![a-z0-9-])(?:not|or)(?![a-z0-9-])/', $query ) || 1 === preg_match( '/\([^)]*\(/', $query ) ) {
+            return null;
+        }
+        $parts = preg_split( '/[ \t\n\r\f]+and[ \t\n\r\f]+/', $query ) ?: [];
+        if ( array() !== $parts && str_starts_with( $parts[0], 'only' ) && 1 === preg_match( '/^only[ \t\n\r\f]+(\S.*)$/s', $parts[0], $m ) ) {
+            $parts[0] = $m[1];
+        }
+        $len   = '(\d+(?:\.\d+)?|\.\d+)(px|em|rem)';
+        $false = false;
+        $open  = false;
+        foreach ( $parts as $k => $part ) {
+            $part  = trim( $part );
+            $truth = null;
+            if ( 0 === $k && in_array( $part, [ 'screen', 'all', 'print' ], true ) ) {
+                $truth = 'print' !== $part;
+            } elseif ( 1 === preg_match( '/^\(\s*(min-width|max-width|width)\s*:\s*' . $len . '\s*\)$/', $part, $m ) ) {
+                $px    = (float) $m[2] * ( 'px' === $m[3] ? 1.0 : 16.0 );
+                $truth = 'min-width' === $m[1] ? self::SCREEN_WIDTH >= $px : ( 'max-width' === $m[1] ? self::SCREEN_WIDTH <= $px : self::SCREEN_WIDTH === $px );
+            } elseif ( 1 === preg_match( '/^\(\s*width\s*(>=|<=|>|<)\s*' . $len . '\s*\)$/', $part, $m ) ) {
+                $px    = (float) $m[2] * ( 'px' === $m[3] ? 1.0 : 16.0 );
+                $truth = self::compare( self::SCREEN_WIDTH, $m[1], $px );
+            } elseif ( 1 === preg_match( '/^\(\s*' . $len . '\s*(>=|<=|>|<)\s*width\s*\)$/', $part, $m ) ) {
+                $px    = (float) $m[1] * ( 'px' === $m[2] ? 1.0 : 16.0 );
+                $truth = self::compare( $px, $m[3], self::SCREEN_WIDTH );
+            } elseif ( 1 === preg_match( '/^\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)$/', $part, $m ) ) {
+                $truth = 'light' === $m[1];
+            } elseif ( 1 === preg_match( '/^\(\s*prefers-reduced-motion\s*:\s*(reduce|no-preference)\s*\)$/', $part, $m ) ) {
+                $truth = 'no-preference' === $m[1];
+            }
+            if ( isset( $px ) && abs( $px - self::SCREEN_WIDTH ) > 0.0 && abs( $px - self::SCREEN_WIDTH ) < 1.0 ) {
+                $truth = null; // a threshold a fraction of a pixel from the screen width: browsers round such comparisons (measured)
+            }
+            unset( $px );
+            $false = $false || false === $truth;
+            $open  = $open || null === $truth;
+        }
+        if ( array() === $parts ) {
+            return null;
+        }
+        // A part this reader cannot read may make the whole query invalid, and an invalid query is false; a false part makes it false
+        // either way. Only a query whose every part was read can be true.
+        return $false ? false : ( $open ? null : true );
+    }
+
+    private static function compare( float $a, string $op, float $b ): bool
+    {
+        return match ( $op ) {
+            '>='    => $a >= $b,
+            '<='    => $a <= $b,
+            '>'     => $a > $b,
+            default => $a < $b,
+        };
+    }
+
+    // ---------------------------------------------------------------
     // Rule lists
     // ---------------------------------------------------------------
 
@@ -588,7 +1044,7 @@ final class HtmlCss
                 break;
             }
             if ( '@' === $s[ $i ] ) {
-                $i = self::atRule( $s, $i, $ctx, $depth, $layer );
+                $i = self::atRule( $s, $i, $ctx, $depth, $cond, $layer );
                 continue;
             }
             $open = self::scanTo( $s, $i, '{' );
@@ -608,7 +1064,7 @@ final class HtmlCss
     }
 
     /** @param array<string,mixed> $ctx @return int the index after the at-rule */
-    private static function atRule( string $s, int $i, array &$ctx, int $depth, bool $layer ): int
+    private static function atRule( string $s, int $i, array &$ctx, int $depth, bool $cond, bool $layer ): int
     {
         $n       = strlen( $s );
         $j       = $i + 1;
@@ -643,8 +1099,21 @@ final class HtmlCss
 
             return $close + 1;
         }
+        $truth = 'media' === $name ? self::mediaTruth( substr( $s, $j, $end - $j ) ) : null;
+        if ( false === $truth ) {
+            // A media query that is false on the screen this reader answers for: a browser there ignores the block.
+            self::bump( $ctx['ignored'], 'media' );
+
+            return $close + 1;
+        }
         if ( $close >= $n ) {
             self::bump( $ctx['ignored'], 'selector' );
+        }
+        if ( true === $truth ) {
+            // True on that screen: the rules count exactly as if they stood outside the block (a media block adds no rank).
+            self::ruleList( substr( $s, $end + 1, $close - $end - 1 ), $ctx, $depth + 1, $cond, $layer );
+
+            return $close + 1;
         }
         // Inside @scope the scoping proximity ranks between specificity and order: every rule in it has an unknown rank (sentinel).
         $ctx['scope'] += 'scope' === $name ? 1 : 0;
@@ -685,7 +1154,7 @@ final class HtmlCss
                 $parents[ self::subjectKey( $e['subject'] ) ] = $e['subject'];
             }
             if ( $has ) {
-                if ( ! $sel['bad'] && ! $e['simple'] ) {
+                if ( ! $sel['bad'] && ! $e['simple'] && null === $e['exact'] ) {
                     self::bump( $ctx['ignored'], 'selector' );
                 }
                 self::emitDecls( $ctx, $e, $r['decls'], $cond, $split );
@@ -734,20 +1203,24 @@ final class HtmlCss
         }
         $vendor = false;
         $real   = false;
+        $doubt  = false;
         foreach ( $parsed as $p ) {
+            $doubt  = $doubt || $p['doubt'];
             $vendor = $vendor || $p['vendor'];
-            $real   = $real || ! ( $p['pseudo_element'] || $p['user_only'] );
+            $real   = $real || ! ( $p['pseudo_element'] || $p['user_only'] || $p['never'] );
         }
         // A browser that does not know a vendor pseudo drops the whole list: the other items may or may not apply.
-        $force   = $vendor && count( $parsed ) > 1 && $real;
+        // The same holds for any selector this reader is not sure every browser accepts (a pseudo-class with arguments, an attribute
+        // selector, something after a pseudo-element ...).
+        $force   = count( $parsed ) > 1 && ( ( $vendor && $real ) || $doubt );
         $entries = [];
         foreach ( $parsed as $p ) {
-            if ( $p['pseudo_element'] || $p['user_only'] ) {
+            if ( $p['pseudo_element'] || $p['user_only'] || ( ! $nested && $p['never'] ) ) {
                 $entries[] = self::entryOf( self::universal(), [ 0, 0, 0 ], false, true, false );
                 continue;
             }
             if ( ! $nested ) {
-                $entries[] = self::entryOf( $p['subject'], $p['spec'], $p['simple'], false, $force );
+                $entries[] = self::entryOf( $p['subject'], $p['spec'], $p['simple'], false, $force, $force ? null : $p['exact'] );
                 continue;
             }
             $ctx['subjects'] += $p['amp'] ? count( $parents ) : 1; // work done, whatever it dedupes to
@@ -784,9 +1257,9 @@ final class HtmlCss
     }
 
     /** @param array<string,mixed> $subject @param list<int> $spec @return array{subject: array<string,mixed>, spec: list<int>, simple: bool, state: bool, force: bool} */
-    private static function entryOf( array $subject, array $spec, bool $simple, bool $state, bool $force ): array
+    private static function entryOf( array $subject, array $spec, bool $simple, bool $state, bool $force, ?array $exact = null ): array
     {
-        return [ 'subject' => $subject, 'spec' => $spec, 'simple' => $simple, 'state' => $state, 'force' => $force ];
+        return [ 'subject' => $subject, 'spec' => $spec, 'simple' => $simple, 'state' => $state, 'force' => $force, 'exact' => $simple ? null : $exact ];
     }
 
     /**
@@ -819,7 +1292,8 @@ final class HtmlCss
     private static function emitDecls( array &$ctx, array $e, array $decls, bool $cond, ?array $split ): void
     {
         if ( null === $split ) {
-            self::emit( $ctx, $e['subject'], $e['simple'], $e['spec'], $cond || ! $e['simple'] || $e['force'], $decls );
+            $applies = $e['simple'] || null !== $e['exact'];
+            self::emit( $ctx, $e['subject'], $e['simple'], $e['spec'], $cond || ! $applies || $e['force'], $decls, $e['exact'] );
 
             return;
         }
@@ -933,7 +1407,7 @@ final class HtmlCss
     }
 
     /** @param array<string,mixed> $ctx @param array{tag:?string,ids:list<string>,classes:list<string>,other:bool} $subject @param list<int> $spec @param list<array<string,mixed>> $decls */
-    private static function emit( array &$ctx, array $subject, bool $simple, array $spec, bool $poison, array $decls ): void
+    private static function emit( array &$ctx, array $subject, bool $simple, array $spec, bool $poison, array $decls, ?array $exact = null ): void
     {
         if ( count( $ctx['rules'] ) >= $ctx['limit'] ) {
             self::stop( $ctx );
@@ -944,7 +1418,7 @@ final class HtmlCss
             $spec   = self::MAX_SPECIFICITY;
             $poison = true;
         }
-        self::push( $ctx, $subject, $simple, $spec, $poison, $decls );
+        self::push( $ctx, $subject, $simple, $spec, $poison, $decls, $poison ? null : $exact );
     }
 
     /** The rule or work budget is spent: nothing more is read, and a sentinel poison covers what was not seen. @param array<string,mixed> $ctx */
@@ -967,9 +1441,9 @@ final class HtmlCss
     }
 
     /** @param array<string,mixed> $ctx @param list<int> $spec @param list<array<string,mixed>> $decls */
-    private static function push( array &$ctx, array $subject, bool $simple, array $spec, bool $poison, array $decls ): void
+    private static function push( array &$ctx, array $subject, bool $simple, array $spec, bool $poison, array $decls, ?array $exact = null ): void
     {
-        $ctx['rules'][] = [
+        $rule = [
             'subject'      => $subject,
             'simple'       => $simple,
             'specificity'  => $spec,
@@ -977,6 +1451,10 @@ final class HtmlCss
             'order'        => count( $ctx['rules'] ),
             'declarations' => $decls,
         ];
+        if ( null !== $exact ) {
+            $rule['exact'] = $exact; // a compound or a descendant/child chain this reader matches exactly (see parseSelector)
+        }
+        $ctx['rules'][] = $rule;
     }
 
     /** @return array{tag:?string,ids:list<string>,classes:list<string>,other:bool} */
@@ -1360,6 +1838,7 @@ final class HtmlCss
         $compounds = [];
         $cur       = null;
         $need      = false;
+        $comb      = ' '; // the combinator that links the next compound to the one before it
         $i         = 0;
         while ( true ) {
             $ws = strspn( $s, " \t\n\r\f", $i );
@@ -1381,16 +1860,18 @@ final class HtmlCss
                     $cur         = null;
                 }
                 $need = true;
+                $comb = $c;
                 ++$i;
                 continue;
             }
             if ( null !== $cur && $ws > 0 ) {
                 $compounds[] = $cur;
                 $cur         = null;
+                $comb        = ' ';
             }
             if ( null === $cur ) {
-                $cur = [ 'tag' => null, 'ids' => [], 'classes' => [], 'universal' => false, 'attrs' => 0, 'user' => 0, 'nonuser' => 0,
-                    'pseudo_element' => false, 'amp' => false, 'vendor' => false, 'unknown' => false, 'count' => 0, 'spec' => [ 0, 0, 0 ] ];
+                $cur = [ 'tag' => null, 'ids' => [], 'classes' => [], 'universal' => false, 'attrs' => 0, 'user' => 0, 'nonuser' => 0, 'root' => 0,
+                    'pseudo_element' => false, 'amp' => false, 'vendor' => false, 'unknown' => false, 'count' => 0, 'spec' => [ 0, 0, 0 ], 'comb' => $comb, 'doubt' => false ];
             }
             if ( ! self::component( $s, $i, $cur, $nested, $depth ) ) {
                 return null;
@@ -1417,10 +1898,38 @@ final class HtmlCss
             $vendor   = $vendor || $comp['vendor'];
         }
         $last   = $compounds[ count( $compounds ) - 1 ];
+        $doubt  = false;
+        foreach ( $compounds as $k => $comp ) {
+            $doubt = $doubt || $comp['doubt'] || $comp['unknown'] || $comp['vendor'] || $comp['attrs'] > 0 || $comp['amp']
+                || ( $comp['pseudo_element'] && $k < count( $compounds ) - 1 ); // nothing may follow a pseudo-element
+        }
         $simple = 1 === count( $compounds ) && 1 === $last['count'] && ! $last['universal'] && 0 === $last['attrs'] && 0 === $last['user'] + $last['nonuser']
             && ! $last['pseudo_element'] && ! $last['amp'];
+        // EXACT: every compound is only a tag, ids, classes and :root, linked by descendant or child combinators. HtmlStyles matches such a
+        // selector against the element and its ancestors, so the rule applies (or provably does not) instead of poisoning.
+        // NEVER: a compound left of the subject that is only a user-action state (.card:hover .title) matches nothing on a page nobody touches.
+        $exact = ( $nested || $unknown || $vendor ) ? null : [ 'root' => $last['root'] > 0, 'chain' => [] ];
+        $never = false;
+        foreach ( $compounds as $k => $comp ) {
+            $plain = ! $comp['universal'] && 0 === $comp['attrs'] && 0 === $comp['user'] && $comp['nonuser'] === $comp['root'] && ! $comp['pseudo_element'] && ! $comp['amp'];
+            if ( ! $plain || ( $k > 0 && ' ' !== $comp['comb'] && '>' !== $comp['comb'] ) ) {
+                $exact = null;
+            }
+            if ( $k < count( $compounds ) - 1 && $comp['user'] > 0 && 0 === $comp['nonuser'] && 0 === $comp['attrs'] && ! $comp['pseudo_element'] ) {
+                $never = true;
+            }
+        }
+        if ( null !== $exact ) {
+            for ( $k = count( $compounds ) - 2; $k >= 0; $k-- ) {
+                $exact['chain'][] = [ 'tag' => $compounds[ $k ]['tag'], 'ids' => $compounds[ $k ]['ids'], 'classes' => $compounds[ $k ]['classes'],
+                    'root' => $compounds[ $k ]['root'] > 0, 'comb' => $compounds[ $k + 1 ]['comb'] ];
+            }
+        }
 
         return [
+            'exact'          => $exact,
+            'never'          => $never,
+            'doubt'          => $doubt,
             'subject'        => [ 'tag' => $last['tag'], 'ids' => $last['ids'], 'classes' => $last['classes'], 'other' => $last['attrs'] > 0 || $last['nonuser'] > 0 ],
             'spec'           => $unknown ? self::MAX_SPECIFICITY : $spec,
             'unknown'        => $unknown,
@@ -1437,6 +1946,9 @@ final class HtmlCss
     {
         $n = strlen( $s );
         $c = $s[ $i ];
+        if ( $cur['pseudo_element'] ) {
+            $cur['doubt'] = true; // something after a pseudo-element: valid only in a few forms
+        }
         if ( '*' === $c ) {
             if ( 0 !== $cur['count'] ) {
                 return false;
@@ -1529,7 +2041,13 @@ final class HtmlCss
             $cur['vendor'] = true;
         }
         ++$cur['count'];
+        if ( null !== $args || $vendor ) {
+            $cur['doubt'] = true;
+        }
         if ( $double || in_array( $name, self::LEGACY_ELEMENTS, true ) ) {
+            if ( ! in_array( $name, self::SURE_ELEMENTS, true ) ) {
+                $cur['doubt'] = true;
+            }
             $cur['pseudo_element'] = true;
             ++$cur['spec'][2];
 
@@ -1538,10 +2056,16 @@ final class HtmlCss
         if ( ! $vendor && ! in_array( $name, self::PSEUDO_CLASSES, true ) ) {
             return false;
         }
+        if ( ! in_array( $name, self::SURE_CLASSES, true ) ) {
+            $cur['doubt'] = true;
+        }
         if ( in_array( $name, self::USER_ACTION, true ) ) {
             ++$cur['user'];
         } else {
             ++$cur['nonuser'];
+        }
+        if ( 'root' === $name && null === $args ) {
+            ++$cur['root'];
         }
         if ( null !== $args && in_array( $name, [ 'is', 'not', 'has', 'matches', 'where' ], true ) ) {
             if ( 'where' === $name ) {
@@ -1742,6 +2266,13 @@ final class HtmlCss
             self::bump( $ignored, 'property' );
 
             return [];
+        }
+        if ( false !== stripos( $value, 'var(' ) ) {
+            // A page-wide custom property is the same text everywhere: a browser computes the declaration as if it were written out.
+            $written = self::substitute( $value );
+            if ( null !== $written && '' !== $written ) {
+                $value = $written;
+            }
         }
         $lv = strtolower( $value );
 

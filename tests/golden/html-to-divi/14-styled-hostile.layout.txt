@@ -2,7 +2,7 @@
 <!-- wp:divi/section {"module":{"meta":{"adminLabel":{"desktop":{"value":"Styles that fight back"}}}},"builderVersion":"5.8.0"} -->
 <!-- wp:divi/row {"module":{"advanced":{"columnStructure":{"desktop":{"value":"4_4"}},"flexColumnStructure":{"desktop":{"value":"equal-columns_1"}}},"decoration":{"layout":{"desktop":{"value":{"flexWrap":"nowrap"}}}}},"builderVersion":"5.8.0"} -->
 <!-- wp:divi/column {"module":{"advanced":{"type":{"desktop":{"value":"4_4"}}},"decoration":{"sizing":{"desktop":{"value":{"flexType":"24_24"}}}}},"builderVersion":"5.8.0"} -->
-<!-- wp:divi/heading {"title":{"innerContent":{"desktop":{"value":"Styles that fight back"}},"decoration":{"font":{"font":{"desktop":{"value":{"headingLevel":"h1"}}}}}},"builderVersion":"5.8.0"} /-->
+<!-- wp:divi/heading {"title":{"innerContent":{"desktop":{"value":"Styles that fight back"}},"decoration":{"font":{"font":{"desktop":{"value":{"headingLevel":"h1","size":"72px"}},"tablet":{"value":{"size":"54px"}},"phone":{"value":{"size":"40px"}}}}}},"builderVersion":"5.8.0"} /-->
 <!-- wp:divi/text {"content":{"innerContent":{"desktop":{"value":"\u003cp\u003eThis paragraph reads its colour and size from values a simple reader cannot evaluate.\u003c/p\u003e"}}},"builderVersion":"5.8.0"} /-->
 <!-- wp:divi/heading {"title":{"innerContent":{"desktop":{"value":"Sizes"}},"decoration":{"font":{"font":{"desktop":{"value":{"headingLevel":"h3"}}}}}},"builderVersion":"5.8.0"} /-->
 <!-- wp:divi/text {"content":{"innerContent":{"desktop":{"value":"\u003cp\u003eA clamp function sizes this line between sixteen and twenty-four pixels.\u003c/p\u003e"}}},"builderVersion":"5.8.0"} /-->
@@ -23,7 +23,7 @@
 <!-- wp:divi/text {"content":{"innerContent":{"desktop":{"value":"\u003cp\u003eUpper-case hex and a named colour share one rule here.\u003c/p\u003e"}}},"builderVersion":"5.8.0"} /-->
 <!-- wp:divi/heading {"title":{"innerContent":{"desktop":{"value":"Braces"}},"decoration":{"font":{"font":{"desktop":{"value":{"headingLevel":"h3"}}}}}},"builderVersion":"5.8.0"} /-->
 <!-- wp:divi/text {"content":{"innerContent":{"desktop":{"value":"\u003cp\u003eThe rule above this one never closed its brace.\u003c/p\u003e"}}},"builderVersion":"5.8.0"} /-->
-<!-- wp:divi/button {"button":{"innerContent":{"desktop":{"value":{"text":"Go now","linkUrl":"/go"}}},"decoration":{"background":{"desktop":{"value":{"color":"#000000"}}},"font":{"font":{"desktop":{"value":{"color":"#ffffff"}}}}}},"builderVersion":"5.8.0"} /-->
+<!-- wp:divi/button {"button":{"innerContent":{"desktop":{"value":{"text":"Go now","linkUrl":"/go"}}},"decoration":{"background":{"desktop":{"value":{"color":"#000000"}}},"border":{"desktop":{"value":{"radius":{"topLeft":"4px","topRight":"4px","bottomRight":"4px","bottomLeft":"4px"}}}},"font":{"font":{"desktop":{"value":{"color":"#ffffff"}}}}}},"builderVersion":"5.8.0"} /-->
 <!-- /wp:divi/column -->
 <!-- /wp:divi/row -->
 <!-- /wp:divi/section -->

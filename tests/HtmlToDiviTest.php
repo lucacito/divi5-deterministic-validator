@@ -148,7 +148,7 @@ final class HtmlToDiviTest extends HtmlTestCase
     public static function styledFixtures(): array
     {
         $out = [];
-        foreach ( [ 'inline', 'classes', 'dark', 'backgrounds', 'fonts', 'hostile' ] as $n ) {
+        foreach ( [ 'inline', 'classes', 'dark', 'backgrounds', 'fonts', 'hostile', 'ai-page' ] as $n ) {
             $out[ '14-styled-' . $n ] = [ '14-styled-' . $n ];
         }
 
@@ -191,7 +191,7 @@ final class HtmlToDiviTest extends HtmlTestCase
         foreach ( [ '01-landing', '03-pricing-cards', '13-images' ] as $n ) {
             $out[ $n ] = [ $n, $n . '.layout.txt' ];
         }
-        foreach ( [ 'inline', 'classes', 'dark', 'backgrounds', 'fonts', 'hostile' ] as $n ) {
+        foreach ( [ 'inline', 'classes', 'dark', 'backgrounds', 'fonts', 'hostile', 'ai-page' ] as $n ) {
             $out[ '14-styled-' . $n ] = [ '14-styled-' . $n, '14-styled-' . $n . '.none.layout.txt' ];
         }
 
@@ -555,7 +555,7 @@ final class HtmlToDiviTest extends HtmlTestCase
         $sorted = $keys;
         sort( $sorted );
         $this->assertSame( $sorted, $keys );
-        $this->assertArrayHasKey( 'media', $s['ignored'], 'a cascade counter (HtmlStyles)' );
+        $this->assertArrayHasKey( 'effect', $s['ignored'], 'a cascade counter (HtmlStyles)' );
         $this->assertArrayHasKey( 'pseudo_state', $s['ignored'], 'a CSS reader counter (HtmlCss)' );
         $this->assertArrayHasKey( 'unknown_background', $s['ignored'], 'a readability counter (HtmlReadability)' );
         $this->assertSame( 2, $s['dropped_total'] );
@@ -815,16 +815,34 @@ final class HtmlToDiviTest extends HtmlTestCase
         $this->assertSame( [ 'Playfair Display', 'Brand Sans', 'Inter', 'Georgia' ], array_column( $b['report']['styles']['fonts'], 'source' ) );
         $this->assertSame( 1, $b['report']['styles']['external'], 'the @import is counted; the CSS in the page is still carried' );
 
-        // hostile: the h1's size (@media) and colour (.hero h1) are unresolved, 900px is clamped to 120px, the inline button pair wins,
+        // ai-page: the kind of page an assistant writes on someone's computer: colours as custom properties on :root, sizes and colours
+        // through `.hero h1`-style selectors, one phone media block. Every colour travels with the background it is printed on.
+        $b = $this->blocks( '14-styled-ai-page' );
+        $this->assertSame( [ '#2a1f17', '#faf6f0', '#b5532a' ], array_map( static fn( $sec ) => $sec->attr( self::PAINT ), array_slice( $b['sections'], 0, 3 ) ), 'var(--ink), the body canvas var(--bg), var(--accent)' );
+        $h1 = $this->module( $b, 'Small-batch coffee' );
+        $this->assertSame( [ '56px', '700', '#ffffff', 'Playfair Display' ], [ $h1->attr( self::H . 'desktop.value.size' ), $h1->attr( self::H . 'desktop.value.weight' ), $h1->attr( self::H . 'desktop.value.color' ), $h1->attr( self::H . 'desktop.value.family' ) ], 'the 36px of the phone media block is not this screen' );
+        $this->assertSame( '#e8dccf', $this->module( $b, 'Fresh beans' )->attr( self::T . 'desktop.value.color' ), '.hero p' );
+        $this->assertSame( '#b5532a', $this->module( $b, 'Roasted weekly' )->attr( self::H . 'desktop.value.color' ), '.card h3 { color: var(--accent) }' );
+        $this->assertSame( '#6b5d52', $this->module( $b, 'never older than seven days' )->attr( self::T . 'desktop.value.color' ), '.card p { color: var(--muted) }' );
+        $shop = $this->module( $b, '#shop' );
+        $this->assertSame( [ '#b5532a', '#ffffff', '999px' ], [ $shop->attr( self::B . 'background.desktop.value.color' ), $shop->attr( self::B . 'font.font.desktop.value.color' ), $shop->attr( self::B . 'border.desktop.value.radius.topLeft' ) ] );
+        $sub = $this->module( $b, '/subscribe' );
+        $this->assertSame( [ '#ffffff', '#b5532a' ], [ $sub->attr( self::B . 'background.desktop.value.color' ), $sub->attr( self::B . 'font.font.desktop.value.color' ) ], '.cta .btn beats .btn' );
+        $this->assertSame( [], $b['report']['styles']['dropped_unreadable'] );
+        $this->assertSame( 1, $b['report']['styles']['ignored']['selector'], 'only the * reset is left unread' );
+        $this->assertSame( [ 'equal' => true ], array_intersect_key( $b['report']['text_check'], [ 'equal' => true ] ) );
+
+        // hostile: the h1 takes the 72px of the media block that is true on a 1280 px screen (with tablet and phone steps), its colour is
+        // not written (the section's opacity leaves no known paint), 900px is clamped to 120px, the inline button pair wins,
         // the opacity section is not painted, and RebeccaPurple (a p's own background) is never written.
         $b  = $this->blocks( '14-styled-hostile' );
         $h1 = $this->module( $b, 'Styles that fight back' );
-        $this->assertNull( $h1->attr( self::H . 'desktop.value.size' ) );
+        $this->assertSame( '72px', $h1->attr( self::H . 'desktop.value.size' ) );
         $this->assertNull( $h1->attr( self::H . 'desktop.value.color' ) );
         $this->assertSame( '120px', $this->module( $b, 'Enormous heading' )->attr( self::H . 'desktop.value.size' ) );
         $this->assertSame( 1, $b['report']['styles']['clamped'] );
         $go = $this->module( $b, '/go' );
-        $this->assertSame( [ '#000000', '#ffffff', null ], [ $go->attr( self::B . 'background.desktop.value.color' ), $go->attr( self::B . 'font.font.desktop.value.color' ), $go->attr( self::B . 'border.desktop.value.radius.topLeft' ) ] );
+        $this->assertSame( [ '#000000', '#ffffff', '4px' ], [ $go->attr( self::B . 'background.desktop.value.color' ), $go->attr( self::B . 'font.font.desktop.value.color' ), $go->attr( self::B . 'border.desktop.value.radius.topLeft' ) ] );
         $this->assertNull( $b['sections'][0]->attr( self::PAINT ) );
         $this->assertStringNotContainsString( '#663399', strtolower( $b['layout'] ) );
         $this->assertStringNotContainsString( 'rebeccapurple', strtolower( $b['layout'] ) );

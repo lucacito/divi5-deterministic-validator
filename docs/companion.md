@@ -1,7 +1,9 @@
-# Using JHMG AI Editor for Divi 5 alongside Divi's upcoming MCP
+# Using JHMG AI Editor for Divi 5 alongside Divi MCP
 
-Status: the plugin is designed to work alongside Divi's upcoming MCP. It has NOT been tested against the real thing, because it
-is not released yet. Everything below works with any tool that builds Divi pages.
+Status: Elegant Themes released Divi MCP on 2026-12-23 (free for every Divi user); it ships inside Divi 5.21.0. On 2026-12-24 the
+plugin was run beside the real Divi MCP on the development site (Divi 5.21.0, WordPress 7.1.2): see "Measured beside Divi MCP
+5.21.0" at the end of this file for what works and the two gaps found. The public strings still say "not yet tested" until the
+owner decides the release wording.
 
 A builder builds and edits pages. This plugin is the layer around it: design guidance before the build, a fixed-rule check
 after it, and undo for every change, whichever tool made it. The two are independent. Neither wraps, blocks or changes the
@@ -74,7 +76,7 @@ KB each). Each version records where the change came from:
 
 | Source | Kept by default | How it is recognised |
 |---|---|---|
-| An ability (for example Divi's upcoming MCP) | yes | the running ability's name |
+| A WordPress ability | yes | the running ability's name |
 | An application password | yes | the name you gave the password (never the password) |
 | Other REST requests | yes | a REST route that is not Divi's |
 | Divi's visual builder | no (WordPress revisions cover it) | Divi's REST route `/divi/v1/` or its old save action |
@@ -100,3 +102,84 @@ a version first saves the version it replaces, so a restore can itself be undone
 * **Strict validation for AI writes** (Pro tab, off by default). After a Divi page is saved by an ability, an application password
   or the REST API, the checker runs and a failing page is listed in the Pro tab and in an admin notice. It only flags: nothing
   is blocked, changed or rolled back, and no page content is stored. A later valid save clears the flag.
+
+## Divi MCP: what we know (2026-12-23)
+
+Sources: the Elegant Themes release post (`elegantthemes.com/blog/theme-releases/mcp`), the product page (`elegantthemes.com/mcp/`)
+and the help article "How to connect your AI tool to Divi 5 with Divi MCP". Nothing in THIS section was measured on a site; the
+open questions below were answered on 2026-12-24, see "Measured beside Divi MCP 5.21.0".
+
+Stated by Elegant Themes:
+
+- Built into Divi 5 (Divi, Divi MCP, Enable). Needs WordPress 6.9 or later, HTTPS (local and development sites are exempt) and an
+  administrator.
+- Signs in with a WordPress application password. No OAuth sign-in is described.
+- Clients named: Claude Code, Claude Desktop (through `mcp-remote`), Codex, Grok Build, Antigravity, and "Other".
+- About 179 tools and 35 skills, most as a "Prepare X" / "Apply X" pair; every tool can be allowed or blocked; "Require Approval
+  For Actions"; an approval expires after ten minutes.
+- Tools include page revisions (list, restore), a module lock, Theme Builder, presets, variables, components, notes, menus, posts,
+  site settings, loops, interactions, and custom code tools (page custom CSS, module updates).
+- Capturing a web page, generating a layout or an image and stock images need a Divi AI subscription.
+
+Read in Divi 5.20.1's own source (`includes/builder-5/server/VisualBuilder/REST/AiAgent/AiAgentAbilitiesController.php`): Divi's
+in-builder AI Agent lists and runs any WordPress ability that is exposed in REST, through `/wp-abilities/v1`, always behind an
+approval token (a read-only run needs `meta.annotations.readonly === true`). This plugin's abilities set `show_in_rest`, so that
+Agent can reach them. Whether Divi MCP itself lists or runs other plugins' abilities is NOT known.
+
+Not known: the minimum Divi version, the endpoint address, whether Divi MCP's tools are WordPress abilities and under which
+namespace (`DiviMcpDetector::NAMESPACES` is still a guess), whether it checks contrast or keeps anything like a validator.
+
+What this means for the plugin:
+
+- Undo for other tools: Divi MCP signs in with an application password, and "A tool signed in with an application password" is one
+  of the sources that keep a previous version by default. That it works for Divi MCP's saves is expected, not proven.
+- What Divi MCP does not describe and this plugin has: a deterministic layout checker in front of every save, no custom CSS,
+  JavaScript or PHP through a layout, OAuth sign-in for Claude on the web and ChatGPT, design languages and style kits, and
+  converting an HTML page into native Divi 5 settings without an AI subscription (`html_to_divi`).
+- To do when a Divi build with the MCP is in `divi/`: `make divi-currency ZIP=...`, read its ability names into
+  `DiviMcpDetector`, run `make verify-companion` against it, and only then drop "not yet tested".
+
+
+## Measured beside Divi MCP 5.21.0 (2026-12-24, development site)
+
+How: Divi 5.21.0 installed with `make divi-currency ... INSTALL=1` (report `docs/divi-currency-5.21.0.md`, no new module, the
+same 28 unverified modules), Divi MCP switched on (`et_divi_mcp_enabled`), a throwaway application password, a temporary
+mu-plugin that allowed http for the test only, and real JSON-RPC requests to `/wp-json/divi/mcp`. Everything was removed
+afterwards (page, history rows, password, mu-plugin, Divi's options). This was a hand-run probe, not a repeatable gate yet.
+
+Facts read from the source and confirmed on the site:
+
+- Endpoint `POST /wp-json/divi/mcp` (server id `divi-mcp-server`), built on WordPress's `mcp-adapter` 0.7.0, which Divi bundles.
+  A 2025-06-18 session needs the `MCP-Protocol-Version` header. Off by default; needs WordPress 6.9, PHP 7.4, `manage_options`.
+- Its tools ARE WordPress abilities, namespace and category `divi` (179 registered, e.g. `divi/update-modules`,
+  `divi/apply-text-content-change`). `DiviMcpDetector::NAMESPACES` already contains `divi`: the detector reported 179. The
+  abilities are registered only while Divi MCP is enabled.
+- Divi's server lists ONLY Divi's own tools (185 entries in `tools/list`, none of ours). This plugin's abilities are not offered
+  through Divi MCP; an assistant needs both connections. Divi's `tools/list` answer is 663,570 bytes; ours is 43,566 bytes.
+- Divi MCP reads a page this plugin built (`divi-get-text-content` returned the recipe's three texts).
+- Undo for Divi MCP's changes WORKS: a headline changed through `divi-scan-text-content` -> `divi-prepare-text-content-change` ->
+  `divi-apply-text-content-change` was kept in this plugin's history as tool `ability`, label
+  `divi/apply-text-content-change (via <application password name>)`; `HistoryService::restore` brought the old headline back
+  and Divi MCP read the restored text. Divi's own check of the save hooks did not refuse the save because of our listener.
+- `make verify-companion` passes on Divi 5.21.0 (its stale "17 abilities" count was corrected to 18).
+
+Two gaps (Divi MCP can READ these pages but refuses to EDIT them):
+
+1. The page wrapper. Divi MCP's write tools answer `divi_mcp_invalid_document`, "Divi modules must be inside the page
+   placeholder", for content that is not inside one `divi/placeholder` block. The style guide calls the wrapper optional, single
+   recipes are served without it and the Lab compiler does not write it. `html_to_divi` always writes it (39 of 39 goldens).
+2. Old settings. Divi MCP runs Divi's own migrations over a copy and refuses (`divi_mcp_layout_requires_migration`) when they
+   would change anything. 38 of the 75 recipes are refused under editorial: 35 buttons and 4 contact-form buttons carry
+   `capitalization: "none"` (Divi removes it), 17 texts get a body `weight: "400"`, one blurb recipe (4 icons: `alignment` ->
+   `alignSelf`, animation defaults), one contact form (module border moved to checkbox/radio fields) and one testimonial portrait
+   (`url` -> `src`). All 39 `html_to_divi` goldens pass unchanged. Divi's visitors see the same page either way (the migration
+   runs at render); only Divi MCP's edit tools are affected, until the page is saved once in the Visual Builder.
+
+Also needed by Divi MCP's write tools and already set by `create_page`, Lab and the Pro tools: `_et_pb_use_builder` and
+`_et_pb_use_divi_5` = `on`.
+
+Not tested: Divi MCP's layout tools (`divi/add-modules`, `divi/apply-layout`), its approvals in a browser, published pages,
+Theme Builder, the Pro add-on's batches over Divi MCP saves, https, a real assistant using both servers.
+
+New in 5.21.0 and worth a look: "a public API for third-party developers to ship default AI Agent rules with their plugins"
+(for Divi's in-builder Agent).

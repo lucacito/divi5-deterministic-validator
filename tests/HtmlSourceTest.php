@@ -217,7 +217,7 @@ final class HtmlSourceTest extends HtmlTestCase
     {
         $s = HtmlSource::parse( '<html><head><style>h1{color:red}</style></head><body style="color:#111"><h1 style="font-size:40px">x</h1><style>p{}</style></body></html>' );
         $this->assertNull( $s['error'] );
-        $this->assertSame( "h1{color:red}\np{}", $s['css'] );
+        $this->assertSame( 'h1{color:red}' . \AiEditorDivi5\WP\HtmlCss::SHEET_BREAK . 'p{}', $s['css'], 'style blocks are separate sheets' );
         $this->assertSame( 'color:#111', $s['inline']['/html/body'] );
         $this->assertSame( 'font-size:40px', $s['inline']['/html/body/h1'] );
         $this->assertStringNotContainsString( 'style=', $this->bodyHtml( $s ) );
